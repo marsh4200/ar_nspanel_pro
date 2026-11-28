@@ -210,11 +210,23 @@ export function buildElegant(cfg, ctx, skin) {
   // Light mode for weak panels: an old web engine (Chrome < 76, e.g. the HDL
   // Source 7's Chrome 61 on a Rockchip PX30) means a slow chip. Fades, glows and
   // blur are switched off there and redraws are batched a little longer.
-  // HDL Source 7 only: old web engine AND its 1280x720 screen. Every other
-  // panel (the Source 10, the NSPanel Pro) keeps the full look and behaviour.
+  // HDL Source 7: old web engine AND its 1280x720 screen. Also every Shelly
+  // Wall Display (below). The Source 10 and NSPanel Pro keep the full look.
   const cv = /Chrome\/(\d+)/.exec(navigator.userAgent || "");
   const scr = window.screen || {};
-  const LITE = !!(cv && Number(cv[1]) < 76) && Math.max(scr.width || 0, scr.height || 0) === 1280 && Math.min(scr.width || 0, scr.height || 0) === 720;
+  // Shelly Wall Display (model "SAWD-…"; the X2i is a Rockchip RK3326 with a
+  // small Mali-G31 driving 1440x720): runs out of GPU memory and flashes white
+  // when pages are switched quickly, so it gets Light mode too. Recognised from
+  // the model in the WebView's user agent, or the app's own hardware tag.
+  let SHELLY = /SAWD-/i.test(navigator.userAgent || "");
+  if (!SHELLY) {
+    try {
+      SHELLY = (native.deviceInfo() || {}).hardware === "shelly_wall_display";
+    } catch (e) {
+      /* not in the app: keep false */
+    }
+  }
+  const LITE = SHELLY || (!!(cv && Number(cv[1]) < 76) && Math.max(scr.width || 0, scr.height || 0) === 1280 && Math.min(scr.width || 0, scr.height || 0) === 720);
   // Rockchip RK3566 (HDL Source 10): its Mali GPU driver can fault on the
   // frosted-glass blur and take the whole panel down (kernel panic, reboot).
   // There the glass is drawn without the blur and lamps without glow filters.
