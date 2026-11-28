@@ -169,6 +169,57 @@ def _s57_keep_adb(device: Any, port: int | str | None = None) -> str | None:
     return want if (device.shell("getprop persist.adb.tcp.port") or "").strip() == want else None
 
 
+#: HDL S57 taken over: Android's sleep timer off, so the screen never goes to
+#: sleep (a tap can't wake a sleeping S57; only a reboot did). Old values kept
+#: here for "Back to HDL". The app also sets the timer back to "never" at every
+#: start and whenever it changes (S57Screen.kt), so a reboot doesn't undo it.
+_S57_SETTINGS = "/data/local/tmp/ar_s57_settings.txt"
+_S57_SCREEN_SETTINGS = (
+    ("system", "screen_off_timeout", "2147483647"),  # Android never sleeps the screen
+    ("global", "stay_on_while_plugged_in", "7"),  # powered: stay on
+    ("secure", "screensaver_enabled", "0"),  # no Android screensaver (daydream)
+)
+
+
+def _s57_screen_hold(device: Any) -> list[str]:
+    """HDL S57: Android's sleep timer and screensaver off while the AR app has
+    the panel; the app may write the timer itself (WRITE_SETTINGS)."""
+    have = (device.shell(f"cat {_S57_SETTINGS} 2>/dev/null") or "").strip()
+    if not have:
+        old = []
+        for ns, key, _v in _S57_SCREEN_SETTINGS:
+            cur = (device.shell(f"settings get {ns} {key}") or "").strip()
+            old.append(f"{ns} {key} {cur if re.fullmatch(r'-?[0-9]+', cur) else 'delete'}")
+        device.shell(f"echo '{';'.join(old)}' > {_S57_SETTINGS}")
+    for ns, key, val in _S57_SCREEN_SETTINGS:
+        device.shell(f"settings put {ns} {key} {val}")
+    device.shell(f"appops set {APP_PACKAGE} WRITE_SETTINGS allow")
+    device.shell("sync")
+    timer = (device.shell("settings get system screen_off_timeout") or "").strip()
+    ok = timer == "2147483647"
+    return [
+        "Screen: Android's sleep timer off, kept off after reboots ✓" if ok
+        else f"Screen: couldn't switch Android's sleep timer off ✗ (it is {timer or 'unknown'})"
+    ]
+
+
+def _s57_screen_release(device: Any) -> list[str]:
+    """HDL S57, back to HDL: put back what _s57_screen_hold changed."""
+    saved = (device.shell(f"cat {_S57_SETTINGS} 2>/dev/null") or "").strip()
+    if not saved:
+        return []
+    for item in saved.split(";"):
+        parts = item.split()
+        if len(parts) == 3 and parts[0] in ("system", "global", "secure") and re.fullmatch(r"[a-z_]+", parts[1]):
+            ns, key, val = parts
+            if val == "delete":
+                device.shell(f"settings delete {ns} {key}")
+            elif re.fullmatch(r"-?\d+", val):
+                device.shell(f"settings put {ns} {key} {val}")
+    device.shell(f"rm -f {_S57_SETTINGS}")
+    return ["Screen: Android's sleep timer back as it was (HDL in charge)."]
+
+
 def _s57_after_install(device: Any) -> list[str]:
     """HDL S57, after every install/update over ADB: keep network ADB after
     reboots, check Chrome, and -- while WallApp is on -- keep our app from
@@ -194,6 +245,7 @@ def _s57_after_install(device: Any) -> list[str]:
         notes.append("WallApp stays in charge: the AR app doesn't open itself at boot (“Use AR app (HDL off)” does that).")
     else:
         device.shell(f"pm enable {_BOOT_RECEIVER}")
+        notes += _s57_screen_hold(device)  # taken over: the screen never sleeps
     device.shell("sync")
     return notes
 
@@ -244,6 +296,7 @@ def _s57_takeover(device: Any, port: int) -> list[str]:
     for pkg in (S57_APP, S57_LAUNCHER):
         log.append(f"{pkg}: " + (device.shell(f"pm disable-user --user 0 {pkg}") or "").strip())
     device.shell("settings put global device_provisioned 1; settings put secure user_setup_complete 1")
+    log += _s57_screen_hold(device)
     device.shell(f"am force-stop {S57_APP}; am start -n {APP_PACKAGE}/{APP_ACTIVITY}")
     device.shell("sync")
     log.append(_s57_home_check(device))
@@ -260,8 +313,10 @@ def _s57_back(device: Any) -> list[str]:
         device.shell("settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0")
     for pkg in (S57_LAUNCHER, S57_APP):
         log.append(f"{pkg}: " + (device.shell(f"pm enable {pkg}") or "").strip())
+    log += _s57_screen_release(device)  # after WallApp is on: the AR app stops holding it
     if _installed(device, APP_PACKAGE):
         device.shell(f"pm disable {_BOOT_RECEIVER}")
+        device.shell(f"am force-stop {APP_PACKAGE}")  # lets go of its screen wake lock
     device.shell(f"am start -n {S57_APP_START}")
     device.shell("sync")
     log.append("WallApp is back in front and opens at boot again.")

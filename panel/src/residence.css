@@ -1370,3 +1370,8 @@
 .el-root.skin-residence.rs2-on.rs2-tall .rs-lph::after{width:30px;height:30px;margin:-17px 0 0 -17px;border-radius:17px;border-width:3px}
 .el-root.skin-residence.rs2-on.rs2-tall .rs-lt-photo .rs-ltmood{height:104px;border-radius:52px;padding:0 36px;font-size:36px;min-width:0;-webkit-box-flex:1;flex:1 0 auto;justify-content:center}
 .el-root.skin-residence.rs2-on.rs2-tall .rs-lt-photo .rs-ltmood i{display:none}
+/* HDL S57 (Mali-400): the screensaver is on screen most of the day, so nothing in it
+   moves (the clock still changes and the minute flip still runs), and while it covers
+   the pages nothing underneath animates either */
+html.ar-s57 #screensaver *:not(.rsk-flap),html.ar-s57 #screensaver *::before,html.ar-s57 #screensaver *::after{-webkit-animation:none!important;animation:none!important}
+html.ar-s57.ar-asleep #pages *,html.ar-s57.ar-asleep #pages *::before,html.ar-s57.ar-asleep #pages *::after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}

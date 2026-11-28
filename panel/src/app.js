@@ -70,6 +70,13 @@ let proxNear = false;
 let motion = false;
 let motionClearTimer = null;
 let bootAt = Date.now();
+// HDL S57 (Allwinner A64, Mali-400, Android 6): the weakest panel. There the
+// screensaver doesn't animate, nothing animates under it, page redraws are
+// batched and the offline copy of HA's states is saved less often (each save
+// is a whole-file write the page waits for). Every other panel: unchanged.
+const S57 = /sc3859q/i.test(navigator.userAgent || "");
+if (S57) document.documentElement.classList.add("ar-s57");
+const asleepClass = (on) => S57 && document.documentElement.classList.toggle("ar-asleep", !!on);
 
 const ma = new MusicAssistant(() => {}, log);
 // Spotify screen: Home Assistant's Spotify integration hands over the token
@@ -161,6 +168,15 @@ function currentPage() {
 let mirrorSaveTimer = null;
 function saveMirrorSoon() {
   clearTimeout(mirrorSaveTimer);
+  if (S57) {
+    // S57: at most one save every 30 s, however busy the house is
+    if (mirrorSaveTimer) return;
+    mirrorSaveTimer = setTimeout(() => {
+      mirrorSaveTimer = null;
+      native.cacheSet("mirror", mirror);
+    }, 30000);
+    return;
+  }
   mirrorSaveTimer = setTimeout(() => native.cacheSet("mirror", mirror), 3000);
 }
 
@@ -674,7 +690,7 @@ function sleep(cause) {
     const rsk = device.dashboardStyle === "residence" && ctx.rsClock ? ctx.rsClock.design() : "classic";
     const v =
       rsk !== "classic"
-        ? rsClockView(device, rsk, ctx.rsClock.info, { alarm: () => alarmClock, lite: document.documentElement.classList.contains("lite") })
+        ? rsClockView(device, rsk, ctx.rsClock.info, { alarm: () => alarmClock, lite: S57 || document.documentElement.classList.contains("lite") })
         : clockView(device, {
             themeKey: "clockScreensaverTheme",
             panelTheme: theme(),
@@ -687,6 +703,7 @@ function sleep(cause) {
   }
   const cur = views[pageIdx];
   if (cur && cur.page.type === "camera" && cur.view.onHide) cur.view.onHide(); // stop the stream
+  if (saverEl.classList.contains("show")) asleepClass(true); // S57: pages underneath stop animating
   applyBrightness();
   publishAwake(cause || "timeout");
 }
@@ -725,6 +742,7 @@ function revealPages() {
     done = true;
     clearTimeout(revealT);
     if (!awake) return; // went back to sleep meanwhile
+    asleepClass(false);
     saverEl.className = "";
     while (saverEl.firstChild) saverEl.removeChild(saverEl.firstChild);
   };

@@ -219,6 +219,9 @@ export function buildElegant(cfg, ctx, skin) {
   // frosted-glass blur and take the whole panel down (kernel panic, reboot).
   // There the glass is drawn without the blur and lamps without glow filters.
   const GSAFE = !LITE && /RK356[68]/i.test(navigator.userAgent || "");
+  // HDL S57 (Allwinner A64, Mali-400): the look stays, but a busy house's updates
+  // are redrawn once per batch (as on the Source 7), not up to every frame
+  const S57 = /sc3859q/i.test(navigator.userAgent || "");
   const root = el("div", "el-root skin-" + skin + (LITE ? " lite" : "") + (GSAFE ? " gsafe" : ""));
   page.appendChild(root);
   const room = el("div", "el-room");
@@ -3916,7 +3919,7 @@ export function buildElegant(cfg, ctx, skin) {
       }
       chrome();
       if (turning()) return;
-      if (!LITE) {
+      if (!LITE && !S57) {
         // Source 10 / NSPanel: redraw before the next frame, once for a burst
         // of updates, and only when the page on screen shows what changed
         pendKeys.add(key);

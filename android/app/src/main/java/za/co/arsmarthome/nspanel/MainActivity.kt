@@ -128,6 +128,7 @@ class MainActivity : Activity(), SensorEventListener {
             StartupGuard.show(this, failed)
             return
         }
+        S57Screen.hold(this) // HDL S57 taken over: Android never puts the screen to sleep
         // HDL S57: let the panel finish installing / optimising before the
         // browser engine starts (it froze the screen when started in the middle)
         if (S57Gate.needed(this)) {
@@ -233,6 +234,7 @@ class MainActivity : Activity(), SensorEventListener {
         immersive()
         Kiosk.lock(this) // only when HA made the app device owner
         Shelly.holdScreen(this) // Shelly taken over: no Android auto-brightness / sleep timer
+        S57Screen.hold(this) // HDL S57 taken over: no Android sleep timer, screen held on
         ShellyRelay.start(this) // Shelly: built-in relay after a power cut, wall switch (when on)
         BacklightGuard.start(this) // Shelly: put the backlight back when something else dims it
         ShellyWatch.start(this) // Shelly 2.6+: keep the panel in front of Shelly's screen

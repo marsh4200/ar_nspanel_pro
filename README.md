@@ -80,6 +80,22 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## HDL S57: less load, fewer freezes (5.12.3)
+
+- The S57 (Allwinner A64, Mali-400) is the weakest panel, but it got the full look meant for faster panels. On the S57 only:
+  - The screensaver doesn't move any more (drifting photos and clouds, shimmering text, twinkling stars, glows). It is on screen most of the day, so the panel was redrawing it non-stop. The time still changes, and the flip clock still flips.
+  - While the screensaver covers the pages, nothing underneath animates.
+  - A busy house's updates are redrawn once per batch (as on the Source 7), not up to every frame.
+  - The offline copy of Home Assistant's states is saved at most every 30 s, not every 3 s: each save writes the whole file, and the page waits for it.
+- Everything else, and every other panel, is unchanged.
+
+## HDL S57: the screen no longer goes blank for good after a while (5.12.3)
+
+- With HDL off, Android's own sleep timer was still set. When it ran out Android put the S57 to sleep: blank screen, lights on the back still on, and a tap couldn't wake it (it has no power key), so only a reboot brought it back.
+- "Use AR app (HDL off)" and every app install / update over Home Assistant now switch Android's sleep timer and screensaver off (old values kept for "Back to HDL").
+- The app itself sets the sleep timer back to *never* at every boot and start, and straight away if anything changes it, and holds the screen on (Chrome or WebView). The panel's own screensaver, dimming and night "screen off" work as before, and a tap still wakes them.
+- "Back to HDL" puts Android's sleep settings back as they were. S57 only, and only while WallApp is off: every other panel is untouched.
+
 ## HDL S57: waits for the panel to finish installing before it starts
 
 - On the HDL S57 the app no longer starts its screen the moment Android boots. Its own install scripts (bootclone, precopy, boot_app, data_resume, rm_app) and Android's app optimising (WebView 106 among them) were still running, and starting the browser in the middle of that froze the screen.
