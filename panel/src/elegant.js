@@ -3273,7 +3273,12 @@ export function buildElegant(cfg, ctx, skin) {
       const p = cmp.el;
       const all = ents.cameras.slice(0, CAM_MAX);
       if (camBig && all.indexOf(camBig) < 0) camBig = null;
-      if (!CAM_LIVE_GRID && !camBig && all.length > 1) return camSnapGrid(p, all);
+      if (!CAM_LIVE_GRID && !camBig && all.length > 1) {
+        // back to the snapshot grid (a double tap on the big camera): take the
+        // native live video down, or it stays drawn over the grid
+        native.rtspHideAll();
+        return camSnapGrid(p, all);
+      }
       const shown = camBig ? [camBig] : all;
       const n = shown.length;
       const g = el("div", "el-cams c" + (n === 1 ? 1 : n === 2 ? 2 : 4) + (camBig && !CAM_LIVE_GRID && all.length > 1 ? " big" : ""));

@@ -26,6 +26,7 @@ import asyncio
 import hashlib
 import hmac
 import secrets
+import shlex
 import logging
 import re
 import time
@@ -110,6 +111,10 @@ class _Snaps:
         self.locks: dict[tuple[str, int], asyncio.Lock] = {}
         self.ffmpeg = asyncio.Semaphore(FFMPEG_AT_ONCE)
         self.ffmpeg_ready = False
+        #: cameras whose RTSP frame grab only works over TCP (remembered)
+        self.tcp: set[str] = set()
+        #: cameras whose failure is already in the log (until they work again)
+        self.warned: set[tuple[str, int]] = set()
 
 
 def _snaps(hass: HomeAssistant) -> _Snaps:
@@ -147,10 +152,30 @@ async def fetch_ffmpeg(hass: HomeAssistant, rtsp: str) -> bytes:
         s.ffmpeg_ready = True
     from homeassistant.components.ffmpeg import async_get_image
 
-    async with s.ffmpeg:
-        img = await asyncio.wait_for(async_get_image(hass, rtsp, width=640), FETCH_TIMEOUT + 4)
+    async def grab(tcp: bool) -> bytes | None:
+        # "-rtsp_transport tcp -i <url>": ha-ffmpeg passes a multi-part input as is
+        src = f"-rtsp_transport tcp -i {shlex.quote(rtsp)}" if tcp else rtsp
+        async with s.ffmpeg:
+            try:
+                return await asyncio.wait_for(async_get_image(hass, src, width=640), FETCH_TIMEOUT + 4)
+            except (asyncio.TimeoutError, TimeoutError):
+                return None
+
+    is_rtsp = rtsp.lower().startswith("rtsp://")
+    # ffmpeg's own default first (as before); many cameras and NVRs only send
+    # RTSP over TCP (the panel's live view uses TCP when UDP gives nothing), so
+    # try TCP when that gets no picture, and keep using it once it worked
+    first_tcp = is_rtsp and rtsp in s.tcp
+    img = await grab(first_tcp)
+    if not img and is_rtsp:
+        img = await grab(not first_tcp)
+        if img:
+            if first_tcp:
+                s.tcp.discard(rtsp)
+            else:
+                s.tcp.add(rtsp)
     if not img:
-        raise RuntimeError("no frame from the RTSP stream")
+        raise RuntimeError("no frame from the RTSP stream (tried UDP and TCP)" if is_rtsp else "no frame from the stream")
     return img
 
 
@@ -174,11 +199,17 @@ async def async_snapshot(hass: HomeAssistant, key: tuple[str, int], cam: dict[st
                 _LOGGER.debug("camera snapshot %s failed (%s), grabbing a frame instead", key, err)
                 img = await fetch_ffmpeg(hass, rtsp)
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("camera snapshot %s failed: %s", key, err)
+            # in the log once (not every 4 s) until this camera works again
+            if key not in s.warned:
+                s.warned.add(key)
+                _LOGGER.warning("camera snapshot for panel %s, camera %d failed: %s", key[0], key[1], err or type(err).__name__)
+            else:
+                _LOGGER.debug("camera snapshot %s failed: %s", key, err)
             if hit and time.monotonic() - hit[0] < STALE_OK:
                 return hit[1]
             return None
         s.cache[key] = (time.monotonic(), img)
+        s.warned.discard(key)
         return img
 
 

@@ -80,7 +80,7 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
-## Welcome screen after a reboot, and tidier, safer code (5.13.0)
+## Welcome screen after a reboot, and tidier, safer code (5.13.1)
 
 - After a panel reboots (power cut or restart), it first shows "Welcome to your smart home" with a 10 → 0 countdown and "AR Smart Home Automation", then the panel. Only once per boot: app updates and app restarts open straight away. The HDL S57 keeps its own start-up wait and doesn't show it. On the Shelly Wall Display, "AR on top" holds the welcome screen in front of Shelly's own from the start.
 - The UI copy from Home Assistant ("Load UI from") only replaces the saved copy when every file downloaded and they're all the same version, so a restart of Home Assistant mid-copy can't leave the panel unstyled.
@@ -88,6 +88,7 @@ remote screenshots, and remote taps.
 - The panel app only opens its own UI pages, and an update sent with `force` reinstalls the same version but never an older one.
 - Home Assistant: panel ids are checked before they're used as file names, the editor's websocket commands are admin-only, and camera snapshot addresses use a random key kept by Home Assistant (panels pick it up by themselves).
 - The APK's version code now comes from the build time, so it can never restart at 1.
+- Cameras (Elegant): a double tap on the big camera goes back to the snapshot grid cleanly (the live video used to stay drawn over it until you left the page). RTSP snapshots: when ffmpeg gets no picture it tries again over TCP (and keeps using TCP for that camera), and a camera whose snapshot fails is named in Home Assistant's log with the reason.
 
 ## HDL S57: less load, fewer freezes (5.12.3)
 
