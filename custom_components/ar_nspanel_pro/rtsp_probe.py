@@ -102,7 +102,7 @@ class _Rtsp:
                 www = headers.get("www-authenticate-all", [])
                 dig = next((x for x in www if x.lower().startswith("digest")), None)
                 if dig:
-                    g = lambda k: (re.search(k + r'="?([^",]*)"?', dig, re.I) or [None, ""])[1]  # noqa: E731
+                    g = lambda k, d=dig: (re.search(k + r'="?([^",]*)"?', d, re.I) or [None, ""])[1]  # noqa: E731
                     self.auth = ("digest", g("realm"), g("nonce"), g("opaque"), g("qop"))
                 else:
                     self.auth = ("basic",)

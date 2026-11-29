@@ -43,16 +43,25 @@ def _storage_dir(hass: HomeAssistant) -> Path:
     return Path(hass.config.path(STORAGE_SUBDIR))
 
 
+def _safe_id(device_id: str) -> str:
+    """The panel id as a file name. Refuses anything that could leave the
+    storage folder (a path separator or NUL). Every id a panel can really have
+    passes: the panel's setup screen and MQTT topics never allow "/"."""
+    if not isinstance(device_id, str) or not device_id or any(c in device_id for c in "/\\\x00"):
+        raise ValueError(f"invalid panel id: {device_id!r}")
+    return device_id
+
+
 def panels_path(hass: HomeAssistant, device_id: str) -> Path:
-    return _storage_dir(hass) / f"{device_id}.json"
+    return _storage_dir(hass) / f"{_safe_id(device_id)}.json"
 
 
 def device_path(hass: HomeAssistant, device_id: str) -> Path:
-    return _storage_dir(hass) / f"{device_id}.device.json"
+    return _storage_dir(hass) / f"{_safe_id(device_id)}.device.json"
 
 
 def prefs_backup_path(hass: HomeAssistant, device_id: str) -> Path:
-    return _storage_dir(hass) / f"{device_id}.prefs-backup.json"
+    return _storage_dir(hass) / f"{_safe_id(device_id)}.prefs-backup.json"
 
 
 async def async_read_prefs_backup(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:

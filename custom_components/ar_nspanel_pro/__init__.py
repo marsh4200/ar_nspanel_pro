@@ -59,7 +59,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await release_access.async_setup(hass)  # private release token + APK view
     await async_register_frontend(hass)
     await residence_media.async_setup(hass)  # Residence style: uploaded backgrounds / icons
-    cam_snap.async_setup(hass)  # snapshots of the RTSP cameras for the Cameras grid
+    await cam_snap.async_setup(hass)  # snapshots of the RTSP cameras for the Cameras grid
     await async_setup_timesync(hass)  # nightly panel clock check
     return True
 

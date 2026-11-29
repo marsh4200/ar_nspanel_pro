@@ -16,6 +16,8 @@ import java.net.URL
 object UiCache {
     private const val TAG = "ARUi"
     private val FILES = listOf("index.html", "app.js", "app.css", "kit.css", "hls.light.min.js", "version.json")
+    /** Without these the UI can't run (or shows unstyled). */
+    private val REQUIRED = setOf("index.html", "app.js", "app.css", "kit.css")
 
     /** The URL to load for [url]; blocks on the network, so call it off the UI thread. */
     fun resolve(c: Context, url: String): String {
@@ -26,10 +28,20 @@ object UiCache {
             val base = URL(URL(url), "./")
             tmp.deleteRecursively()
             tmp.mkdirs()
+            // version.json first and again last: if Home Assistant's files changed
+            // in between (an update being installed), this copy is a mix: keep the old one.
+            val verBefore = get(URL(base, "version.json"))
             for (f in FILES) {
-                val bytes = get(URL(base, f)) ?: if (f == "index.html" || f == "app.js") throw Exception("no $f") else continue
+                // A file HA doesn't have (404, an older integration) is skipped as
+                // before; any other failure (HA restarting, 5xx) keeps the old copy
+                // instead of replacing it with an incomplete one.
+                val bytes = get(URL(base, f)) ?: if (f in REQUIRED) throw Exception("no $f") else continue
                 val out = if (f == "index.html") String(bytes).replace(Regex("\\?v=[^\"']*"), "").toByteArray() else bytes
                 File(tmp, f).writeBytes(out)
+            }
+            val verAfter = get(URL(base, "version.json"))
+            if (verBefore != null && verAfter != null && !verBefore.contentEquals(verAfter)) {
+                throw Exception("the UI changed during the copy")
             }
             dir.deleteRecursively()
             if (!tmp.renameTo(dir)) throw Exception("can't save the copy")
@@ -42,13 +54,18 @@ object UiCache {
         return if (index.exists()) "file://" + index.absolutePath else url
     }
 
+    /** The file, or null when HA doesn't have it (404). Any other answer throws. */
     private fun get(u: URL): ByteArray? {
         val con = u.openConnection() as HttpURLConnection
         return try {
             con.connectTimeout = 4000
             con.readTimeout = 15000
             con.useCaches = false
-            if (con.responseCode != 200) null else con.inputStream.use { it.readBytes() }
+            when (val code = con.responseCode) {
+                200 -> con.inputStream.use { it.readBytes() }
+                404 -> null
+                else -> throw Exception("HTTP $code for ${u.path}")
+            }
         } finally {
             con.disconnect()
         }

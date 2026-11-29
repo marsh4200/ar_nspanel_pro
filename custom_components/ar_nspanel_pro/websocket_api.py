@@ -98,6 +98,7 @@ def _bridge_for(hass: HomeAssistant, device_id: str):
     return None
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): "ar_nspanel_pro/list"})
 @callback
 def ws_list(
@@ -142,6 +143,7 @@ def ws_list(
     connection.send_result(msg["id"], {"panels": panels})
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ar_nspanel_pro/get_config",
@@ -357,6 +359,7 @@ async def ws_request_license(
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ar_nspanel_pro/panel_prefs",
@@ -384,6 +387,7 @@ def ws_panel_prefs(
     )
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ar_nspanel_pro/panel_prefs_backup",
@@ -478,6 +482,7 @@ def ws_get_themes(
 PANEL_PX = 480
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ar_nspanel_pro/remote",
@@ -553,6 +558,7 @@ def _png_result(png: bytes | None, ts: float | None) -> dict[str, Any]:
     }
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ar_nspanel_pro/screenshot",
@@ -1129,7 +1135,6 @@ async def _clear_retained(hass: HomeAssistant, device_id: str) -> list[str]:
     panel's namespace, clearing them from the broker. Returns the topics hit."""
     wild = f"{base_topic(device_id)}/#"
     topics: set[str] = set()
-    done = asyncio.Event()
 
     @callback
     def _collect(m: mqtt.ReceiveMessage) -> None:
@@ -1176,6 +1181,11 @@ async def ws_delete_panel(
         return
     if device_id == RESERVED_DEVICE_ID:
         connection.send_error(msg["id"], "reserved", "that id is reserved")
+        return
+    try:
+        panel_config.panels_path(hass, device_id)  # refuses an id that isn't a plain name
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_id", str(err))
         return
 
     # 1) Remove the config entry first — this unloads the bridge, so it stops

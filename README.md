@@ -32,8 +32,8 @@ Assistant sidebar. The panel shows them and talks to Home Assistant over MQTT.
 | Path | What |
 |---|---|
 | `custom_components/ar_nspanel_pro/` | The Home Assistant integration: config flow, MQTT bridge, entities, services, the sidebar editor, and the built panel UI in `www/app/` |
-| `panel/` | Source of the panel UI: plain JavaScript, no framework, one ~80 KB bundle. It renders with the same theme kit and icons as the editor's preview, so the glass matches what you designed |
-| `android/` | The panel app: a Kotlin WebView kiosk around the panel UI. It adds the backlight, light and proximity sensors, screenshots, volume, boot-on-start and licence verification. No third-party libraries |
+| `panel/` | Source of the panel UI: plain JavaScript, no framework, one bundle (`app.js` plus the `kit.css` theme kit). It renders with the same theme kit and icons as the editor's preview, so the glass matches what you designed |
+| `android/` | The panel app: a Kotlin WebView kiosk around the panel UI. It adds the backlight, light and proximity sensors, screenshots, volume, boot-on-start and licence verification. One library: AndroidX Media3, for RTSP cameras |
 | `.github/workflows/panel-app.yml` | Builds the UI and the APK. A `v*` tag attaches the APK to the GitHub Release, where the sidebar's ADB Setup/Update tool picks it up |
 
 ## Install
@@ -79,6 +79,15 @@ Also: notifications with action buttons (`ar_nspanel_pro.notify`, where `on_pres
 Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren entity, an
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
+
+## Welcome screen after a reboot, and tidier, safer code (5.13.0)
+
+- After a panel reboots (power cut or restart), it first shows "Welcome to your smart home" with a 10 → 0 countdown and "AR Smart Home Automation", then the panel. Only once per boot: app updates and app restarts open straight away. The HDL S57 keeps its own start-up wait and doesn't show it. On the Shelly Wall Display, "AR on top" holds the welcome screen in front of Shelly's own from the start.
+- The UI copy from Home Assistant ("Load UI from") only replaces the saved copy when every file downloaded and they're all the same version, so a restart of Home Assistant mid-copy can't leave the panel unstyled.
+- If Home Assistant answers the "Load UI from" address with an error page, the panel starts its built-in UI instead.
+- The panel app only opens its own UI pages, and an update sent with `force` reinstalls the same version but never an older one.
+- Home Assistant: panel ids are checked before they're used as file names, the editor's websocket commands are admin-only, and camera snapshot addresses use a random key kept by Home Assistant (panels pick it up by themselves).
+- The APK's version code now comes from the build time, so it can never restart at 1.
 
 ## HDL S57: less load, fewer freezes (5.12.3)
 
@@ -736,7 +745,7 @@ Each release has two builds of the same app (same ID, same key, same UI):
 | APK | For | Draws the UI with |
 |---|---|---|
 | `ar-nspanel-pro-X.Y.Z.apk` | Android 7 and newer (NSPanel Pro, HDL Source 10 on Android 11, …) | the panel's own system WebView |
-| `ar-nspanel-pro-legacy-X.Y.Z.apk` | Android 5–6 (e.g. HDL S10 touch on Android 5.1, whose WebView is Chrome 39) | a bundled Gecko (Firefox) engine, ~60 MB larger, 64-bit ARM |
+| `ar-nspanel-pro-legacy-X.Y.Z.apk` | Android 5–6 (e.g. HDL S10 touch on Android 5.1, whose WebView is Chrome 39) | Chrome (installed separately); the panel's own WebView when it is new enough (e.g. the HDL S57 after its WebView 106 update) |
 
 Home Assistant picks the right one by itself: Setup/Update reads the panel's Android version,
 and the update entity follows the build the panel reports (`sys/info.build`). The USB scripts

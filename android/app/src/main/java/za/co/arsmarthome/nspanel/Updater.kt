@@ -89,7 +89,7 @@ object Updater {
 
     /**
      * Download [url] and install it. [sha256] (hex) is checked when given.
-     * [force] allows the same or an older version. Runs on its own thread;
+     * [force] allows reinstalling the same version (never an older one). Runs on its own thread;
      * [report] gets the progress (any thread).
      */
     fun start(
@@ -153,6 +153,11 @@ object Updater {
                 if (info.packageName != app.packageName) throw UpdateError("That APK is a different app (${info.packageName}).")
                 if (!sameSigner(app, info)) throw UpdateError("That APK isn't signed with this app's key; Android would refuse it.")
                 val newCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+                // force = reinstall the same version; never an older one (an older
+                // release could bring back old bugs). Home Assistant never sends force.
+                if (force && newCode < versionCode(app)) {
+                    throw UpdateError("That APK (v${info.versionName}) is older than the installed app; not installed.")
+                }
                 if (!force && newCode <= versionCode(app)) {
                     say("done", mapOf("message" to "Already up to date (v${info.versionName})", "version" to info.versionName))
                     return@Thread

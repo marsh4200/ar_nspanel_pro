@@ -64,7 +64,6 @@ from .const import (
     PTZ_DIRECTIONS,
     PTZ_SERVICE_BY_DOMAIN,
     base_topic,
-    device_id_from_topic,
     ptz_button_id,
     signal_avail,
     signal_awake,
@@ -519,7 +518,7 @@ class PanelBridge:
         """
         if not self._weather_auto:
             return False
-        for entity_id, keys in self._entity_keys.items():
+        for keys in self._entity_keys.values():
             if WEATHER_DEFAULT_KEY in keys:
                 return False  # already bound
         candidates = sorted(self.hass.states.async_entity_ids("weather"))

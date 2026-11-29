@@ -73,7 +73,7 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
-        // GeckoView's AndroidX dependencies may be built with a newer Kotlin
+        // left from the GeckoView legacy build (no longer used); kept so the build is unchanged
         freeCompilerArgs += listOf("-Xskip-metadata-version-check")
     }
 }

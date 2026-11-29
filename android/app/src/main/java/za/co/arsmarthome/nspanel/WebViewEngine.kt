@@ -83,7 +83,44 @@ internal class WebViewEngine(private val activity: MainActivity, bridge: NativeB
                 }
             }
 
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
+            // HA answered, but with an error page (502 while it starts, 404 after a
+            // bad update): same as unreachable, boot the bundled copy.
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: android.webkit.WebResourceResponse) {
+                if (request.isForMainFrame && errorResponse.statusCode >= 400 && !loadedFallback) {
+                    loadedFallback = true
+                    main.post { view.loadUrl(MainActivity.BUNDLED_UI) }
+                }
+            }
+
+            // window.ARNative is in every page this WebView shows, so it only goes
+            // to the panel's own UI: the bundled copy, the copy saved from Home
+            // Assistant, or the "Load UI from" address. The UI itself never
+            // navigates anywhere (loadUrl and reload don't come through here).
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) return false
+                val url = request.url?.toString() ?: return false
+                if (isOwnUi(url)) return false
+                android.util.Log.w("ARPanel", "blocked navigation to $url")
+                return true
+            }
+        }
+    }
+
+    /** Is [url] the panel UI (the only pages that may run with window.ARNative)? */
+    private fun isOwnUi(url: String): Boolean {
+        val lower = url.lowercase()
+        if (!lower.startsWith("http:") && !lower.startsWith("https:") && !lower.startsWith("file:")) {
+            return true // about:, data:, intent: …: left as before
+        }
+        if (url.startsWith("file:///android_asset/app/")) return true
+        if (url.startsWith("file://" + java.io.File(activity.filesDir, "ui").absolutePath + "/")) return true
+        val ui = activity.uiUrlSetting() ?: return false
+        return try {
+            val a = android.net.Uri.parse(url)
+            val b = android.net.Uri.parse(ui)
+            a.scheme.equals(b.scheme, true) && a.host.equals(b.host, true) && a.port == b.port
+        } catch (e: Exception) {
+            false
         }
     }
 

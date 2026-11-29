@@ -135,7 +135,111 @@ class MainActivity : Activity(), SensorEventListener {
             waitForS57()
             return
         }
+        // Every other panel, after a reboot: a 10 s "Starting…" countdown first
+        if (BootDelay.needed(this)) {
+            bootCountdown()
+            return
+        }
         startPanel()
+    }
+
+    /**
+     * After a reboot (every panel but the S57): "Welcome to your smart home",
+     * a 10 → 0 countdown with a thin amber line filling up, and "AR Smart Home
+     * Automation" at the bottom. Black, quiet, then the panel UI. Plain Android
+     * views, sized from the screen so it looks the same on every panel.
+     */
+    private fun bootCountdown() {
+        val dm = resources.displayMetrics
+        // the design is drawn on a 320 px square: scale it to this screen
+        val u = Math.min(dm.widthPixels, dm.heightPixels) / 320f
+        fun px(v: Float) = (v * u).toInt()
+        val unitPx = android.util.TypedValue.COMPLEX_UNIT_PX
+        val light = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+        val thin = android.graphics.Typeface.create("sans-serif-thin", android.graphics.Typeface.NORMAL)
+        val cream = Color.parseColor("#f0ece4")
+        val amber = Color.parseColor("#f2b866")
+        val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
+
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.BLACK)
+
+        val welcome = android.widget.TextView(this).apply {
+            text = "Welcome to your\nsmart home"
+            setTextColor(cream)
+            setTextSize(unitPx, 24 * u)
+            typeface = light
+            gravity = android.view.Gravity.CENTER
+            setLineSpacing(0f, 1.15f)
+        }
+        root.addView(welcome, FrameLayout.LayoutParams(wrap, wrap, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = px(34f) })
+
+        val middle = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+        }
+        val label = android.widget.TextView(this).apply {
+            text = "STARTING IN"
+            setTextColor(Color.parseColor("#8a8a8a"))
+            setTextSize(unitPx, 11 * u)
+            letterSpacing = 0.32f
+        }
+        val number = android.widget.TextView(this).apply {
+            setTextColor(cream)
+            setTextSize(unitPx, 76 * u)
+            typeface = thin
+            gravity = android.view.Gravity.CENTER
+            includeFontPadding = false
+        }
+        val track = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#222222")) }
+        val fill = View(this).apply {
+            setBackgroundColor(amber)
+            pivotX = 0f
+            scaleX = 0f
+        }
+        track.addView(fill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        middle.addView(label, android.widget.LinearLayout.LayoutParams(wrap, wrap))
+        middle.addView(number, android.widget.LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = px(12f); bottomMargin = px(16f) })
+        middle.addView(track, android.widget.LinearLayout.LayoutParams(px(120f), Math.max(1, px(2f))))
+        root.addView(middle, FrameLayout.LayoutParams(wrap, wrap, android.view.Gravity.CENTER).apply { topMargin = px(44f) })
+
+        val brand = android.widget.TextView(this).apply {
+            text = "AR SMART HOME AUTOMATION"
+            setTextColor(amber)
+            setTextSize(unitPx, 11 * u)
+            letterSpacing = 0.18f
+        }
+        root.addView(brand, FrameLayout.LayoutParams(wrap, wrap, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(22f) })
+
+        setContentView(root)
+        immersive()
+        // Shelly 2.6+ "AR on top": keep this screen in front of Shelly's own from
+        // the start (no-op on every other panel, and when that mode is off)
+        ShellyWatch.start(this)
+
+        val total = BootDelay.SECONDS * 1000L
+        fill.animate().scaleX(1f).setDuration(total).setInterpolator(android.view.animation.LinearInterpolator()).start()
+        val startAt = android.os.SystemClock.uptimeMillis()
+        val tick = object : Runnable {
+            override fun run() {
+                if (isFinishing || (Build.VERSION.SDK_INT >= 17 && isDestroyed)) return
+                val left = total - (android.os.SystemClock.uptimeMillis() - startAt)
+                if (left > 0) {
+                    number.text = ((left + 999) / 1000).toString() // 10 … 1
+                    main.postAtTime(this, startAt + total - ((left - 1) / 1000) * 1000)
+                    return
+                }
+                number.text = "0"
+                fill.scaleX = 1f
+                // let the 0 show a moment, then the panel UI
+                main.postDelayed({
+                    if (isFinishing || (Build.VERSION.SDK_INT >= 17 && isDestroyed)) return@postDelayed
+                    startPanel()
+                    if (panelResumed) resumePanel() // onResume already ran (and skipped the panel) while counting
+                }, 400)
+            }
+        }
+        tick.run()
     }
 
     /** Plain "Starting…" screen (no browser) until [S57Gate] says the S57 is quiet. */
@@ -205,6 +309,14 @@ class MainActivity : Activity(), SensorEventListener {
             val go = UiCache.resolve(this, url)
             main.post { engine.load(go) }
         }.start()
+    }
+
+    /** The "Load UI from" address in the panel settings, or null (read only). */
+    fun uiUrlSetting(): String? = try {
+        val s = getSharedPreferences("panel", Context.MODE_PRIVATE).getString("settings", "{}") ?: "{}"
+        ((MiniJson.parse(s) as? Map<*, *>)?.get("uiUrl") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    } catch (e: Exception) {
+        null
     }
 
     /** The MQTT broker's host and port from the panel settings (ws://host:port). */

@@ -16,13 +16,16 @@ at once cost one fetch, and nothing is fetched while nobody is looking.
 
 Served at ``/api/ar_nspanel_pro/snap/<panel id>/<camera number>?k=<key>``: no
 Home Assistant login (the panel has none), but a per-panel key that only Home
-Assistant and that panel know (it is derived from the config entry id).
+Assistant and that panel know: an HMAC of the config entry id with a random
+secret kept in Home Assistant's storage (made once, on first start).
 """
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
+import secrets
 import logging
 import re
 import time
@@ -32,7 +35,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from aiohttp import web
 
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 
@@ -49,8 +53,29 @@ FETCH_TIMEOUT = 8.0
 FFMPEG_AT_ONCE = 2
 
 
+_SECRET_STORE_KEY = f"{DOMAIN}.snap_secret"
+#: set by async_setup, before any panel starts
+_secret: bytes | None = None
+
+
 def panel_key(entry_id: str) -> str:
-    return hashlib.sha256(f"{entry_id}:{DOMAIN}:snap".encode()).hexdigest()[:24]
+    if _secret is None:  # only if storage couldn't be read: the old derivation
+        return hashlib.sha256(f"{entry_id}:{DOMAIN}:snap".encode()).hexdigest()[:24]
+    return hmac.new(_secret, f"{entry_id}:snap".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+async def _async_load_secret(hass: HomeAssistant) -> None:
+    global _secret  # noqa: PLW0603 - one secret for the whole integration
+    store: Store[dict[str, str]] = Store(hass, 1, _SECRET_STORE_KEY, private=True)
+    try:
+        data = await store.async_load() or {}
+        sec = data.get("secret")
+        if not isinstance(sec, str) or len(sec) < 32:
+            sec = secrets.token_hex(32)
+            await store.async_save({"secret": sec})
+        _secret = bytes.fromhex(sec)
+    except Exception as err:  # noqa: BLE001 - snapshots keep working with the old key
+        _LOGGER.warning("camera snapshot key: couldn't use storage (%s), using the old key", err)
 
 
 def snap_source(cam: dict[str, Any]) -> tuple[str | None, str | None, str | None, str]:
@@ -180,7 +205,7 @@ class SnapView(HomeAssistantView):
     async def get(self, request: web.Request, device_id: str, idx: str) -> web.Response:
         hass: HomeAssistant = request.app["hass"]
         b = _bridge_for(hass, device_id)
-        if b is None or request.query.get("k") != panel_key(b.entry.entry_id) or not idx.isdigit():
+        if b is None or not hmac.compare_digest(request.query.get("k", "").encode(), panel_key(b.entry.entry_id).encode()) or not idx.isdigit():
             return web.Response(status=404)
         cams = rtsp_list(b)
         i = int(idx)
@@ -192,10 +217,10 @@ class SnapView(HomeAssistantView):
         return web.Response(body=img, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-@callback
-def async_setup(hass: HomeAssistant) -> None:
+async def async_setup(hass: HomeAssistant) -> None:
     if hass.data.get(f"{_DATA}_view"):
         return
+    await _async_load_secret(hass)
     hass.http.register_view(SnapView)
     hass.data[f"{_DATA}_view"] = True
 
