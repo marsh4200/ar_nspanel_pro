@@ -48,7 +48,7 @@ from . import panel_config, licensing
 from . import residence_calendar
 from . import residence_watch
 from .residence_media import async_inline_icons, residence_public
-from .cam_snap import snap_public
+from .cam_snap import async_mark_sent, snap_public
 from .const import (
     ELEGANT_STYLES,
     topic_intercom_peer,
@@ -1966,6 +1966,8 @@ class PanelBridge:
             json.dumps(public_cfg),
             retain=True,
         )
+        if isinstance(public_cfg.get("elegant"), dict) and public_cfg["elegant"].get("snap"):
+            await async_mark_sent(self.entry.entry_id)  # the panel has the current snapshot key now
         await self.async_publish_license(license_jwt)
         if ma_secrets:
             await self.async_cmd("ma_auth", ma_secrets)

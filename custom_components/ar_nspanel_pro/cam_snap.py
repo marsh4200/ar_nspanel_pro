@@ -57,23 +57,56 @@ FFMPEG_AT_ONCE = 2
 _SECRET_STORE_KEY = f"{DOMAIN}.snap_secret"
 #: set by async_setup, before any panel starts
 _secret: bytes | None = None
+#: panels (config entry ids) whose settings were sent with the new key at least
+#: once; the others still hold the old key from before 5.14.0 and keep it
+#: working until they are saved in the editor (HA sends settings only on save)
+_moved: set[str] = set()
+_store: Store[dict[str, Any]] | None = None
+
+
+def _legacy_key(entry_id: str) -> str:
+    return hashlib.sha256(f"{entry_id}:{DOMAIN}:snap".encode()).hexdigest()[:24]
 
 
 def panel_key(entry_id: str) -> str:
     if _secret is None:  # only if storage couldn't be read: the old derivation
-        return hashlib.sha256(f"{entry_id}:{DOMAIN}:snap".encode()).hexdigest()[:24]
+        return _legacy_key(entry_id)
     return hmac.new(_secret, f"{entry_id}:snap".encode(), hashlib.sha256).hexdigest()[:24]
 
 
+def key_ok(entry_id: str, k: str) -> bool:
+    """The key a snapshot request carries is this panel's (or its old one, until moved)."""
+    kb = (k or "").encode()
+    if hmac.compare_digest(kb, panel_key(entry_id).encode()):
+        return True
+    return entry_id not in _moved and hmac.compare_digest(kb, _legacy_key(entry_id).encode())
+
+
+async def async_mark_sent(entry_id: str) -> None:
+    """The panel's settings (with the new key) were just published: retire its old key."""
+    if _secret is None or entry_id in _moved or _store is None:
+        return
+    _moved.add(entry_id)
+    try:
+        await _store.async_save({"secret": _secret.hex(), "moved": sorted(_moved)})
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("snapshot key store: %s", err)
+
+
 async def _async_load_secret(hass: HomeAssistant) -> None:
-    global _secret  # noqa: PLW0603 - one secret for the whole integration
-    store: Store[dict[str, str]] = Store(hass, 1, _SECRET_STORE_KEY, private=True)
+    global _secret, _store  # noqa: PLW0603 - one secret for the whole integration
+    store: Store[dict[str, Any]] = Store(hass, 1, _SECRET_STORE_KEY, private=True)
+    _store = store
     try:
         data = await store.async_load() or {}
         sec = data.get("secret")
+        moved = data.get("moved")
+        if isinstance(moved, list):
+            _moved.update(m for m in moved if isinstance(m, str))
         if not isinstance(sec, str) or len(sec) < 32:
             sec = secrets.token_hex(32)
-            await store.async_save({"secret": sec})
+            _moved.clear()
+            await store.async_save({"secret": sec, "moved": []})
         _secret = bytes.fromhex(sec)
     except Exception as err:  # noqa: BLE001 - snapshots keep working with the old key
         _LOGGER.warning("camera snapshot key: couldn't use storage (%s), using the old key", err)
@@ -221,6 +254,16 @@ def _bridge_for(hass: HomeAssistant, device_id: str) -> Any:
     return None
 
 
+def _refuse(hass: HomeAssistant, device_id: str, why: str) -> web.Response:
+    """404 for a snapshot request HA won't serve, with the reason in the log
+    (once per panel and reason, not every 4 s)."""
+    seen: set[tuple[str, str]] = hass.data.setdefault(f"{_DATA}_refused", set())
+    if (device_id, why) not in seen:
+        seen.add((device_id, why))
+        _LOGGER.warning("camera snapshot for panel %s refused: %s", device_id, why)
+    return web.Response(status=404)
+
+
 def rtsp_list(bridge: Any) -> list[dict[str, Any]]:
     cfg = bridge.device_cfg if isinstance(bridge.device_cfg, dict) else {}
     el = cfg.get("elegant") if isinstance(cfg.get("elegant"), dict) else {}
@@ -236,12 +279,16 @@ class SnapView(HomeAssistantView):
     async def get(self, request: web.Request, device_id: str, idx: str) -> web.Response:
         hass: HomeAssistant = request.app["hass"]
         b = _bridge_for(hass, device_id)
-        if b is None or not hmac.compare_digest(request.query.get("k", "").encode(), panel_key(b.entry.entry_id).encode()) or not idx.isdigit():
-            return web.Response(status=404)
+        if b is None:
+            return _refuse(hass, device_id, "no panel with this id is set up in Home Assistant")
+        if not key_ok(b.entry.entry_id, request.query.get("k", "")):
+            return _refuse(hass, device_id, "wrong snapshot key (save the panel in the editor once to send it the current one)")
+        if not idx.isdigit():
+            return _refuse(hass, device_id, f"bad camera number {idx!r}")
         cams = rtsp_list(b)
         i = int(idx)
         if i >= len(cams):
-            return web.Response(status=404)
+            return _refuse(hass, device_id, f"camera {i} asked for, but the panel's settings in Home Assistant have {len(cams)} RTSP camera(s)")
         img = await async_snapshot(hass, (device_id, i), cams[i])
         if img is None:
             return web.Response(status=502, text="camera not answering")
@@ -262,4 +309,14 @@ def snap_public(cfg: dict[str, Any], base_url: str | None, device_id: str, entry
     if not el or not base_url or not isinstance(el.get("rtsp"), list) or not el["rtsp"]:
         return cfg
     snap = {"url": f"{base_url.rstrip('/')}{URL_BASE}/{device_id}/", "k": panel_key(entry_id)}
+    host = urlsplit(base_url).hostname or ""
+    if base_url.lower().startswith("https://") and re.match(r"^\d+\.\d+\.\d+\.\d+$", host):
+        # an https certificate is made out to a name, not an IP: the panel can't
+        # open the snapshots there and shows "Camera not answering"
+        _LOGGER.warning(
+            "camera snapshots for panel %s: the panel is given %s (https on an IP address); "
+            "its certificate won't match, so the pictures may not load. Set an http:// local "
+            "address in Settings > System > Network > Home Assistant URL (Local network)",
+            device_id, base_url,
+        )
     return {**cfg, "elegant": {**el, "snap": snap}}
