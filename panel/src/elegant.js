@@ -3481,6 +3481,7 @@ export function buildElegant(cfg, ctx, skin) {
     (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => {
       // a dashboard rebuilt after a settings push must not touch the new one's videos
       if (current !== "cameras" || covered || !root.isConnected) return;
+      if (paBusy) return; // the page is still moving: placed when the animation ends
       const dpr = window.devicePixelRatio || 1;
       const ids = [];
       Array.prototype.forEach.call(pages.cameras.el.querySelectorAll("[data-rtsp]"), (t) => {
@@ -3644,46 +3645,61 @@ export function buildElegant(cfg, ctx, skin) {
   let shownPage = "home";
 
   // --- page animation (Residence, Settings > Display > Page animation) ---------------
-  // Only transform and opacity move (old-WebView safe, no blur). The page that leaves
-  // stays drawn (pa-out) until its animation ends; the one that arrives plays pa-in.
+  // Lite on purpose: only the arriving page moves, as one layer, for 0.26 s (transform +
+  // opacity, no blur). The page that leaves goes at once, nothing inside the page moves on
+  // its own, and the animation starts on the frame after the page has been drawn.
   let paT = 0;
+  let paRun = 0; // bumped on every page change, so a late frame can tell it is stale
+  let paBusy = false; // live RTSP video waits for this (it is placed by screen position)
   const PA_MODES = ["iris", "depth", "glide", "rise"];
-  function animPage(mode, from, to) {
-    const each = (sel, f) => Array.prototype.forEach.call(root.querySelectorAll(sel), f);
+  const nextFrame = window.requestAnimationFrame ? (f) => window.requestAnimationFrame(f) : (f) => setTimeout(f, 16);
+  function paClear() {
     clearTimeout(paT);
-    each(".pa-in", (n) => n.classList.remove("pa-in"));
-    each(".pa-out", (n) => n.classList.remove("pa-out"));
-    each(".pa-tap", (n) => n.classList.remove("pa-tap"));
+    Array.prototype.forEach.call(root.querySelectorAll(".pa-in,.pa-pre"), (n) => n.classList.remove("pa-in", "pa-pre"));
     PA_MODES.forEach((m) => root.classList.remove("pa-" + m));
-    root.classList.remove("pa-run", "pa-back");
-    if (PA_MODES.indexOf(mode) < 0) return; // standard: a straight cut, as before
-    const pin = pages[to].el;
-    const pout = pages[from].el;
-    const back = to === "home";
-    // Iris grows the page out of (and back into) the home button it belongs to
-    const key = back ? from : to;
-    const page = back ? pout : pin;
-    const btn = pages.home && pages.home.el.querySelector(".rs-k-" + key);
-    const ring = btn && btn.querySelector(".rs-ring");
-    page.style.webkitTransformOrigin = page.style.transformOrigin = "";
-    if (mode === "iris" && ring && page.offsetWidth) {
-      const r = ring.getBoundingClientRect();
-      const pr = page.getBoundingClientRect();
-      const sc = pr.width / page.offsetWidth || 1;
-      if (r.width) page.style.webkitTransformOrigin = page.style.transformOrigin = Math.round((r.left + r.width / 2 - pr.left) / sc) + "px " + Math.round((r.top + r.height / 2 - pr.top) / sc) + "px";
+    root.classList.remove("pa-back");
+  }
+  function paDone() {
+    paClear();
+    if (paBusy) {
+      paBusy = false;
+      if (current === "cameras") placeRtsp();
     }
-    void root.offsetWidth; // restart the keyframes
-    root.classList.add("pa-" + mode, "pa-run");
-    if (back) root.classList.add("pa-back");
-    if (!back && btn) btn.classList.add("pa-tap");
-    pin.classList.add("pa-in");
-    pout.classList.add("pa-out");
-    paT = setTimeout(() => {
-      pin.classList.remove("pa-in");
-      pout.classList.remove("pa-out");
-      if (btn) btn.classList.remove("pa-tap");
-      root.classList.remove("pa-run");
-    }, 900);
+  }
+  // before the page is shown: keep it hidden for the one frame until animPage runs
+  function paPrepare(mode, to) {
+    paRun++;
+    paClear();
+    paBusy = false;
+    if (PA_MODES.indexOf(mode) >= 0) pages[to].el.classList.add("pa-pre");
+  }
+  function animPage(mode, from, to) {
+    const pin = pages[to].el;
+    if (PA_MODES.indexOf(mode) < 0) return paDone();
+    const back = to === "home";
+    pin.style.webkitTransformOrigin = pin.style.transformOrigin = "";
+    const page = back ? pages[from].el : pin;
+    if (mode === "iris") {
+      // the page grows out of the home button it belongs to
+      const btn = pages.home && pages.home.el.querySelector(".rs-k-" + (back ? from : to));
+      const ring = btn && btn.querySelector(".rs-ring");
+      if (!back && ring && page.offsetWidth) {
+        const r = ring.getBoundingClientRect();
+        const pr = page.getBoundingClientRect();
+        const sc = pr.width / page.offsetWidth || 1;
+        if (r.width) pin.style.webkitTransformOrigin = pin.style.transformOrigin = Math.round((r.left + r.width / 2 - pr.left) / sc) + "px " + Math.round((r.top + r.height / 2 - pr.top) / sc) + "px";
+      }
+    }
+    paBusy = true;
+    const run = paRun;
+    nextFrame(() => {
+      if (run !== paRun) return; // another page was opened meanwhile
+      root.classList.add("pa-" + mode);
+      if (back) root.classList.add("pa-back");
+      pin.classList.remove("pa-pre");
+      pin.classList.add("pa-in");
+      paT = setTimeout(paDone, 300);
+    });
   }
 
   function go(k) {
@@ -3708,12 +3724,14 @@ export function buildElegant(cfg, ctx, skin) {
     }
     const prevPage = shownPage;
     shownPage = k;
+    const paMode = prevPage !== k && pages[prevPage] && !LITE && RX && RX.pageAnim ? RX.pageAnim() : "standard";
+    paPrepare(paMode, k);
     Object.keys(pages).forEach((n) => pages[n].el.classList.toggle("show", n === k));
     root.classList.toggle("at-home", k === "home");
-    if (prevPage !== k && pages[prevPage] && !LITE && RX && RX.pageAnim) animPage(RX.pageAnim(), prevPage, k);
     Array.prototype.forEach.call(dock.children, (b) => b.classList.toggle("on", b.getAttribute("data-go") === k));
     title.textContent = k === "home" ? "Home" : RX ? RX.title(k) : (CATS.filter((c) => c.key === k)[0] || {}).title;
     pages[k].render();
+    animPage(paMode, prevPage, k);
     speedPaint(goT0, (ms) => {
       SPD.page = { name: title.textContent, ms, at: Date.now() };
       if (window.console) console.log("[speed] " + title.textContent + " page " + ms + " ms");

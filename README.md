@@ -80,6 +80,13 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## Lighter page animations (6.0.1)
+
+- Page animations are now light on the panel: only the arriving page moves, as one piece, for about a quarter of a second. The page you leave goes at once, the lights, camera tiles and home buttons no longer come in one by one, and the moves are short (a few dozen pixels, or a slight zoom).
+- The animation starts on the frame after the page is drawn, so it is never half over before it shows.
+- Cameras: live RTSP video is laid over its tiles only once the page has stopped moving (in 6.0.0 it could be placed while the page was still sliding, and land off its tile).
+- Panel screen only: no new APK.
+
 ## Page animations (6.0.0)
 
 - New: **Settings > Display > Page animation** (Residence) sets how a page opens from the home screen and goes back to it. **Glide** (the default): home and page slide sideways together. **Iris**: the page grows out of the button you tapped and shrinks back into it. **Depth**: home sinks back and the page settles forward. **Rise**: the page lifts up from below. **Standard**: no animation, a straight cut as before.
