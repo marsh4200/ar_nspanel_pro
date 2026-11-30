@@ -3641,6 +3641,51 @@ export function buildElegant(cfg, ctx, skin) {
 
   // --- navigation + chrome --------------------------------------------------------
   let current = "home";
+  let shownPage = "home";
+
+  // --- page animation (Residence, Settings > Display > Page animation) ---------------
+  // Only transform and opacity move (old-WebView safe, no blur). The page that leaves
+  // stays drawn (pa-out) until its animation ends; the one that arrives plays pa-in.
+  let paT = 0;
+  const PA_MODES = ["iris", "depth", "glide", "rise"];
+  function animPage(mode, from, to) {
+    const each = (sel, f) => Array.prototype.forEach.call(root.querySelectorAll(sel), f);
+    clearTimeout(paT);
+    each(".pa-in", (n) => n.classList.remove("pa-in"));
+    each(".pa-out", (n) => n.classList.remove("pa-out"));
+    each(".pa-tap", (n) => n.classList.remove("pa-tap"));
+    PA_MODES.forEach((m) => root.classList.remove("pa-" + m));
+    root.classList.remove("pa-run", "pa-back");
+    if (PA_MODES.indexOf(mode) < 0) return; // standard: a straight cut, as before
+    const pin = pages[to].el;
+    const pout = pages[from].el;
+    const back = to === "home";
+    // Iris grows the page out of (and back into) the home button it belongs to
+    const key = back ? from : to;
+    const page = back ? pout : pin;
+    const btn = pages.home && pages.home.el.querySelector(".rs-k-" + key);
+    const ring = btn && btn.querySelector(".rs-ring");
+    page.style.webkitTransformOrigin = page.style.transformOrigin = "";
+    if (mode === "iris" && ring && page.offsetWidth) {
+      const r = ring.getBoundingClientRect();
+      const pr = page.getBoundingClientRect();
+      const sc = pr.width / page.offsetWidth || 1;
+      if (r.width) page.style.webkitTransformOrigin = page.style.transformOrigin = Math.round((r.left + r.width / 2 - pr.left) / sc) + "px " + Math.round((r.top + r.height / 2 - pr.top) / sc) + "px";
+    }
+    void root.offsetWidth; // restart the keyframes
+    root.classList.add("pa-" + mode, "pa-run");
+    if (back) root.classList.add("pa-back");
+    if (!back && btn) btn.classList.add("pa-tap");
+    pin.classList.add("pa-in");
+    pout.classList.add("pa-out");
+    paT = setTimeout(() => {
+      pin.classList.remove("pa-in");
+      pout.classList.remove("pa-out");
+      if (btn) btn.classList.remove("pa-tap");
+      root.classList.remove("pa-run");
+    }, 900);
+  }
+
   function go(k) {
     if (RX && RX.intercept(k)) return;
     const goT0 = window.performance ? performance.now() : Date.now();
@@ -3661,8 +3706,11 @@ export function buildElegant(cfg, ctx, skin) {
       if (k === "music" && useSP()) sp.start();
       else sp.stop();
     }
+    const prevPage = shownPage;
+    shownPage = k;
     Object.keys(pages).forEach((n) => pages[n].el.classList.toggle("show", n === k));
     root.classList.toggle("at-home", k === "home");
+    if (prevPage !== k && pages[prevPage] && !LITE && RX && RX.pageAnim) animPage(RX.pageAnim(), prevPage, k);
     Array.prototype.forEach.call(dock.children, (b) => b.classList.toggle("on", b.getAttribute("data-go") === k));
     title.textContent = k === "home" ? "Home" : RX ? RX.title(k) : (CATS.filter((c) => c.key === k)[0] || {}).title;
     pages[k].render();

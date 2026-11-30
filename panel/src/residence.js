@@ -534,6 +534,9 @@ export function mountResidence(a) {
   }
   // Tap to select, picked on the panel (else Device Setup's choice)
   const selectMode = () => (PREF.select === "full" || PREF.select === "dimmable" || PREF.select === "off" ? PREF.select : "");
+  // Page animation, picked on the panel (Settings > Display). Glide is the default.
+  const PAGE_ANIMS = [["standard", "Standard"], ["iris", "Iris"], ["depth", "Depth"], ["glide", "Glide"], ["rise", "Rise"]];
+  const pageAnim = () => (PAGE_ANIMS.some((o) => o[0] === PREF.anim) ? PREF.anim : "glide");
   const nick = (e) => (PREF.nick && typeof PREF.nick[e] === "string" && PREF.nick[e]) || "";
   function setRooms(patch) {
     PREF.rooms = Object.assign({}, roomPref(), patch);
@@ -2450,6 +2453,10 @@ export function mountResidence(a) {
       bkr.appendChild(chipRow([[false, "Off"], [true, "On"]], !!PREF.backRoom, (v) => ((PREF.backRoom = v || undefined), savePref(), again())));
       body.appendChild(bkr);
       body.appendChild(txt("div", "rs-sethint", "On: a page you open (Lights, Comfort, Listen…) goes back to the room's main screen after 20 seconds without a touch. Off: it stays where it was left. Settings always closes after 20 seconds."));
+      const par = row("Page animation");
+      par.appendChild(chipRow(PAGE_ANIMS, pageAnim(), (v) => ((PREF.anim = v === "glide" ? undefined : v), savePref(), again())));
+      body.appendChild(par);
+      body.appendChild(txt("div", "rs-sethint", "How a page opens from the home screen and goes back to it. Standard: no animation (straight cut). Iris: the page grows out of the button you tapped. Depth: home sinks back, the page settles forward. Glide: home and page slide sideways. Rise: the page lifts up from below."));
       const cl = row("Cleaning");
       const cb = el("span", "rs-chip big", line("sparkle") + "<span>Clean screen</span>");
       cb.addEventListener("click", () => {
@@ -3423,5 +3430,5 @@ export function mountResidence(a) {
     a.ctx.reportPrefs(r);
   }
   reportSoon();
-  return { settingsOpen: () => !!setEl, roomName, roomOrder, nick, selectMode, cats, title, intercept, renderHome, onRoom, chrome: chromeAll, lightType, lightTone, lightsPage, livePhoto, livePhotoOff, livePhotoShow, clockDesign, decorateCover, paintCover, startRoom: homeRoom, utilCards, utilView, utilHub };
+  return { settingsOpen: () => !!setEl, pageAnim, roomName, roomOrder, nick, selectMode, cats, title, intercept, renderHome, onRoom, chrome: chromeAll, lightType, lightTone, lightsPage, livePhoto, livePhotoOff, livePhotoShow, clockDesign, decorateCover, paintCover, startRoom: homeRoom, utilCards, utilView, utilHub };
 }

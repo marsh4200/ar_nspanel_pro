@@ -80,6 +80,13 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## Page animations (6.0.0)
+
+- New: **Settings > Display > Page animation** (Residence) sets how a page opens from the home screen and goes back to it. **Glide** (the default): home and page slide sideways together. **Iris**: the page grows out of the button you tapped and shrinks back into it. **Depth**: home sinks back and the page settles forward. **Rise**: the page lifts up from below. **Standard**: no animation, a straight cut as before.
+- The lights, camera tiles and home buttons come in one after another, and the title in the top bar fades across.
+- Only movement and fading are used (no blur), so older WebViews stay smooth. Panels on the lite UI keep Standard.
+- The choice is kept on each panel. Panel screen only: no new APK.
+
 ## Welcome screen after a reboot, and tidier, safer code (5.14.0)
 
 - After a panel reboots (power cut or restart), it first shows "Welcome to your smart home" with a 10 → 0 countdown and "AR Smart Home Automation", then the panel. Only once per boot: app updates and app restarts open straight away. The HDL S57 keeps its own start-up wait and doesn't show it. On the Shelly Wall Display, "AR on top" holds the welcome screen in front of Shelly's own from the start.

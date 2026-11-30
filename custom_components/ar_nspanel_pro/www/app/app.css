@@ -2375,3 +2375,61 @@ html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;
    the pages nothing underneath animates either */
 html.ar-s57 #screensaver *:not(.rsk-flap),html.ar-s57 #screensaver *::before,html.ar-s57 #screensaver *::after{-webkit-animation:none!important;animation:none!important}
 html.ar-s57.ar-asleep #pages *,html.ar-s57.ar-asleep #pages *::before,html.ar-s57.ar-asleep #pages *::after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
+
+/* ===== page animation (Settings > Display > Page animation; elegant.js animPage) =====
+   Standard = no classes, a straight cut as before. Only transform + opacity move. */
+.el-root.skin-residence .el-page.pa-out{visibility:visible;opacity:1;pointer-events:none;z-index:1}
+.el-root.skin-residence .el-page.pa-in{z-index:2;will-change:transform,opacity}
+.el-root.skin-residence .el-page.pa-in{-webkit-animation:.52s cubic-bezier(.16,1,.3,1) both;animation:.52s cubic-bezier(.16,1,.3,1) both}
+.el-root.skin-residence .el-page.pa-out{-webkit-animation:.4s cubic-bezier(.4,0,.2,1) both;animation:.4s cubic-bezier(.4,0,.2,1) both}
+/* glide: sideways together */
+.el-root.skin-residence.pa-glide .el-page.pa-in{-webkit-animation-name:paFromR;animation-name:paFromR}
+.el-root.skin-residence.pa-glide .el-page.pa-out{-webkit-animation-name:paToL;animation-name:paToL}
+.el-root.skin-residence.pa-glide.pa-back .el-page.pa-in{-webkit-animation-name:paFromL;animation-name:paFromL}
+.el-root.skin-residence.pa-glide.pa-back .el-page.pa-out{-webkit-animation-name:paToR;animation-name:paToR}
+/* depth: home sinks back, page settles forward */
+.el-root.skin-residence.pa-depth .el-page.pa-in{-webkit-animation-name:paFromNear;animation-name:paFromNear}
+.el-root.skin-residence.pa-depth .el-page.pa-out{-webkit-animation-name:paToFar;animation-name:paToFar}
+.el-root.skin-residence.pa-depth.pa-back .el-page.pa-in{-webkit-animation-name:paFromFar;animation-name:paFromFar}
+.el-root.skin-residence.pa-depth.pa-back .el-page.pa-out{-webkit-animation-name:paToNear;animation-name:paToNear}
+/* iris: page grows out of the tapped button (transform-origin set by animPage) */
+.el-root.skin-residence.pa-iris .el-page.pa-in{-webkit-animation-name:paGrow;animation-name:paGrow;-webkit-animation-duration:.58s;animation-duration:.58s}
+.el-root.skin-residence.pa-iris .el-page.pa-out{-webkit-animation-name:paToSoft;animation-name:paToSoft}
+.el-root.skin-residence.pa-iris.pa-back .el-page.pa-in{-webkit-animation-name:paFromSoft;animation-name:paFromSoft}
+.el-root.skin-residence.pa-iris.pa-back .el-page.pa-out{-webkit-animation-name:paShrink;animation-name:paShrink}
+.el-root.skin-residence.pa-iris .rs-btn.pa-tap .rs-ring{-webkit-animation:paTap .45s cubic-bezier(.2,.8,.2,1) both;animation:paTap .45s cubic-bezier(.2,.8,.2,1) both}
+/* rise: page lifts up from below with a soft settle */
+.el-root.skin-residence.pa-rise .el-page.pa-in{-webkit-animation-name:paFromB;animation-name:paFromB;-webkit-animation-timing-function:cubic-bezier(.22,1.18,.36,1);animation-timing-function:cubic-bezier(.22,1.18,.36,1);-webkit-animation-duration:.6s;animation-duration:.6s}
+.el-root.skin-residence.pa-rise .el-page.pa-out{-webkit-animation-name:paToSoft;animation-name:paToSoft}
+.el-root.skin-residence.pa-rise.pa-back .el-page.pa-in{-webkit-animation-name:paFromSoft;animation-name:paFromSoft}
+.el-root.skin-residence.pa-rise.pa-back .el-page.pa-out{-webkit-animation-name:paToB;animation-name:paToB}
+/* what's on the arriving page comes in one after another */
+.el-root.skin-residence .el-page.pa-in .rs-btn,.el-root.skin-residence .el-page.pa-in .rs-ltcol,.el-root.skin-residence .el-page.pa-in .rs-lttile,.el-root.skin-residence .el-page.pa-in .rs-ltbub,.el-root.skin-residence .el-page.pa-in .el-cam{-webkit-animation:paItem .55s cubic-bezier(.16,1,.3,1) both;animation:paItem .55s cubic-bezier(.16,1,.3,1) both;-webkit-animation-delay:.12s;animation-delay:.12s}
+.el-root.skin-residence.pa-glide .el-page.pa-in .rs-btn,.el-root.skin-residence.pa-glide .el-page.pa-in .rs-ltcol,.el-root.skin-residence.pa-glide .el-page.pa-in .rs-lttile,.el-root.skin-residence.pa-glide .el-page.pa-in .rs-ltbub,.el-root.skin-residence.pa-glide .el-page.pa-in .el-cam{-webkit-animation-name:paItemX;animation-name:paItemX}
+.el-root.skin-residence.pa-glide.pa-back .el-page.pa-in .rs-btn{-webkit-animation-name:paItemXL;animation-name:paItemXL}
+.el-root.skin-residence .el-page.pa-in :nth-child(2).rs-btn,.el-root.skin-residence .el-page.pa-in :nth-child(2).rs-ltcol,.el-root.skin-residence .el-page.pa-in :nth-child(2).rs-lttile,.el-root.skin-residence .el-page.pa-in :nth-child(2).rs-ltbub,.el-root.skin-residence .el-page.pa-in :nth-child(2).el-cam{-webkit-animation-delay:.17s;animation-delay:.17s}
+.el-root.skin-residence .el-page.pa-in :nth-child(3).rs-btn,.el-root.skin-residence .el-page.pa-in :nth-child(3).rs-ltcol,.el-root.skin-residence .el-page.pa-in :nth-child(3).rs-lttile,.el-root.skin-residence .el-page.pa-in :nth-child(3).rs-ltbub,.el-root.skin-residence .el-page.pa-in :nth-child(3).el-cam{-webkit-animation-delay:.22s;animation-delay:.22s}
+.el-root.skin-residence .el-page.pa-in :nth-child(4).rs-btn,.el-root.skin-residence .el-page.pa-in :nth-child(4).rs-ltcol,.el-root.skin-residence .el-page.pa-in :nth-child(4).rs-lttile,.el-root.skin-residence .el-page.pa-in :nth-child(4).rs-ltbub,.el-root.skin-residence .el-page.pa-in :nth-child(4).el-cam{-webkit-animation-delay:.27s;animation-delay:.27s}
+.el-root.skin-residence .el-page.pa-in :nth-child(n+5).rs-btn,.el-root.skin-residence .el-page.pa-in :nth-child(n+5).rs-ltcol,.el-root.skin-residence .el-page.pa-in :nth-child(n+5).rs-lttile,.el-root.skin-residence .el-page.pa-in :nth-child(n+5).rs-ltbub,.el-root.skin-residence .el-page.pa-in :nth-child(n+5).el-cam{-webkit-animation-delay:.32s;animation-delay:.32s}
+/* the top bar's title fades across instead of jumping */
+.el-root.skin-residence.pa-run .el-title,.el-root.skin-residence.pa-run .el-back,.el-root.skin-residence.pa-run .el-roomname{-webkit-animation:paBar .4s ease .08s both;animation:paBar .4s ease .08s both}
+
+@-webkit-keyframes paFromR{from{opacity:0;-webkit-transform:translateX(18%)}to{opacity:1;-webkit-transform:none}}@keyframes paFromR{from{opacity:0;transform:translateX(18%)}to{opacity:1;transform:none}}
+@-webkit-keyframes paFromL{from{opacity:0;-webkit-transform:translateX(-18%)}to{opacity:1;-webkit-transform:none}}@keyframes paFromL{from{opacity:0;transform:translateX(-18%)}to{opacity:1;transform:none}}
+@-webkit-keyframes paToL{to{opacity:0;-webkit-transform:translateX(-18%)}}@keyframes paToL{to{opacity:0;transform:translateX(-18%)}}
+@-webkit-keyframes paToR{to{opacity:0;-webkit-transform:translateX(18%)}}@keyframes paToR{to{opacity:0;transform:translateX(18%)}}
+@-webkit-keyframes paFromNear{from{opacity:0;-webkit-transform:scale(1.08)}to{opacity:1;-webkit-transform:none}}@keyframes paFromNear{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
+@-webkit-keyframes paFromFar{from{opacity:0;-webkit-transform:scale(.9)}to{opacity:1;-webkit-transform:none}}@keyframes paFromFar{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@-webkit-keyframes paToNear{to{opacity:0;-webkit-transform:scale(1.08)}}@keyframes paToNear{to{opacity:0;transform:scale(1.08)}}
+@-webkit-keyframes paToFar{to{opacity:0;-webkit-transform:scale(.9)}}@keyframes paToFar{to{opacity:0;transform:scale(.9)}}
+@-webkit-keyframes paGrow{from{opacity:0;-webkit-transform:scale(.3)}to{opacity:1;-webkit-transform:none}}@keyframes paGrow{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+@-webkit-keyframes paShrink{to{opacity:0;-webkit-transform:scale(.3)}}@keyframes paShrink{to{opacity:0;transform:scale(.3)}}
+@-webkit-keyframes paToSoft{to{opacity:0;-webkit-transform:scale(.95)}}@keyframes paToSoft{to{opacity:0;transform:scale(.95)}}
+@-webkit-keyframes paFromSoft{from{opacity:0;-webkit-transform:scale(.95)}to{opacity:1;-webkit-transform:none}}@keyframes paFromSoft{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+@-webkit-keyframes paFromB{from{opacity:0;-webkit-transform:translateY(14%)}to{opacity:1;-webkit-transform:none}}@keyframes paFromB{from{opacity:0;transform:translateY(14%)}to{opacity:1;transform:none}}
+@-webkit-keyframes paToB{to{opacity:0;-webkit-transform:translateY(14%)}}@keyframes paToB{to{opacity:0;transform:translateY(14%)}}
+@-webkit-keyframes paTap{to{opacity:0;-webkit-transform:scale(1.45)}}@keyframes paTap{to{opacity:0;transform:scale(1.45)}}
+@-webkit-keyframes paItem{from{opacity:0;-webkit-transform:translateY(26px)}to{opacity:1;-webkit-transform:none}}@keyframes paItem{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@-webkit-keyframes paItemX{from{opacity:0;-webkit-transform:translateX(44px)}to{opacity:1;-webkit-transform:none}}@keyframes paItemX{from{opacity:0;transform:translateX(44px)}to{opacity:1;transform:none}}
+@-webkit-keyframes paItemXL{from{opacity:0;-webkit-transform:translateX(-44px)}to{opacity:1;-webkit-transform:none}}@keyframes paItemXL{from{opacity:0;transform:translateX(-44px)}to{opacity:1;transform:none}}
+@-webkit-keyframes paBar{from{opacity:0}to{opacity:1}}@keyframes paBar{from{opacity:0}to{opacity:1}}
