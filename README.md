@@ -80,6 +80,22 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## A tidier Dashboard setup page (6.0.9)
+
+- **One layout** instead of "Easy setup" and "All settings": five sections across the top, **Style, Rooms, Whole house, Look, Panel behaviour**, and a **Save and push** bar that stays in view (it says when something isn't on the panel yet, and warns about a device in two rooms or missing from Home Assistant).
+- **Rooms**: the rooms on the left, the room on the right: name, Icon and Photo buttons and a "The panel starts in this room" switch at the top, then its Lights, Climate, Listen, Shades, Scenes and Presence side by side.
+- **Watch** has its own card in each room: the room's TVs, then its **special sources**, each a row you tap open (steps, Power, optional leaving steps, remote), and **+ Add special source**. The Power table uses switches like the rest of the page.
+- **Whole house** and **Panel behaviour** are cards (Lights, Intercom, Shades, Utilities, Cameras, Weather; Room Off, Customer settings, Small square panel) with a switch per setting.
+- **Look** is a grid of tiles showing what each is set to (Background, Icons, Button look, Glow, Clock screen, Lights page, Lamp drawings, Shades drawing); a tile opens that setting with the live preview beside it.
+- Setup page only: the saved setup and the panels are unchanged.
+
+## Watch power is set in each source (6.0.8)
+
+- **Power for <source>** is now inside each Watch source (Settings › a room › Watch › Edit), under its steps: every device that source switches on, with **TV off** (goes off when TV off / Room Off is pressed on this source) and **Change source** (goes off when you leave this source for one that doesn't use it; left on, its playback is stopped). What the next source also uses stays on. Both are ticked as standard.
+- The room-level Devices and power list (6.0.5) is gone; what you set there is carried into each source until you change it.
+- "When leaving <source>" stays under it, for optional steps such as a lights scene.
+- The config page now reloads with the update (it could show the previous version).
+
 ## First tap after the panel has slept (6.0.7)
 
 - After the panel had been asleep for a while, the first tap after waking it (say on Lights) could lag, or need a second tap. While it sleeps, Home Assistant's changes are kept for later; on waking the home page was drawn fresh, and then drawn a second time for those saved changes, 300 ms later on the Shelly and other slow panels, right when the finger reached the button. The tap waited for that redraw, or was lost when its button was swapped for a new one.

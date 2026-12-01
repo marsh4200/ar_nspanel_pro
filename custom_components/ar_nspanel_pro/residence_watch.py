@@ -27,8 +27,8 @@ Tapping a source on the panel runs its steps here, one after the other, for real
 is already done (the TV is on, the input is already HDMI 1) is skipped, so
 changing source only changes what is different.
 
-Power, like Control4 / Savant: each room has ``rsWatchPower`` ({device: {"tv": bool,
-"sw": bool}}, both true unless set). TV off / Room Off runs the source's leaving
+Power, like Control4 / Savant: each source has ``power`` ({device: {"tv": bool,
+"sw": bool}}, both true unless set; a room's older ``rsWatchPower`` still counts). TV off / Room Off runs the source's leaving
 steps (``"exit": [...]``) and switches off every device switched on since the last
 TV off that is ticked "tv". Changing source runs the old source's leaving steps and
 switches off what the new source doesn't use and is ticked "sw" (untick: it stays
@@ -422,6 +422,17 @@ def _power_on(power: Any, legacy: set[str], dev: str, when: str) -> bool:
     return dev not in legacy
 
 
+def _pmap(room: Any, src: dict[str, Any] | None) -> dict[str, Any]:
+    """The power toggles that apply: the source's own (``"power"`` in the source,
+    set in the source's editor), over the room's older ones."""
+    out: dict[str, Any] = {e: dict(p) for e, p in (room.items() if isinstance(room, dict) else []) if isinstance(p, dict)}
+    sp = src.get("power") if src else None
+    for e, p in (sp.items() if isinstance(sp, dict) else []):
+        if isinstance(p, dict):
+            out[e] = {**out.get(e, {}), **p}
+    return out
+
+
 def _leave_plan(used: list[list[Any]], old: dict[str, Any] | None, new: dict[str, Any] | None, power: Any, legacy: set[str], when: str) -> tuple[list[dict[str, Any]], list[list[Any]]]:
     """Leaving a source: its "when leaving" steps, then every device switched on
     since the last TV off that the new source doesn't use goes off, or, when the
@@ -536,7 +547,8 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
         else:
             # changing source: what the old one used and this one doesn't goes off
             power, legacy = _power(bridge, room)
-            pre, still = _leave_plan(list(used.get(key, [])), _source(bridge, room, was) if was else None, src, power, legacy, "sw")
+            old = _source(bridge, room, was) if was else None
+            pre, still = _leave_plan(list(used.get(key, [])), old, src, _pmap(power, old), legacy, "sw")
         used[key] = still + [x for x in _turned_on(src) if not any(y[:3] == x[:3] for y in still)]
         cur[key] = src.get("id")
         w.tasks[bridge.device_id] = hass.async_create_task(_run(bridge, room, src, pre))
@@ -554,7 +566,7 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
         power, legacy = _power(bridge, room)
         # the source's leaving steps, then everything the room's toggles switch off
         # with the TV (what stays on has its playback stopped)
-        for st in _leave_plan(offs, src, None, power, legacy, "tv")[0]:
+        for st in _leave_plan(offs, src, None, _pmap(power, src), legacy, "tv")[0]:
             try:
                 await run_step(hass, st)
             except Exception:  # noqa: BLE001 - one device must not stop the rest

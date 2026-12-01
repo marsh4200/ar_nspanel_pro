@@ -40,7 +40,7 @@ PANEL_ELEMENT = "ar-nspanel-pro-config"
 #: 122: Residence 2 style (NSPanel Pro / S57), Minimal tall lights, 3D icon set.
 #: 135: Shelly Wall Display (X2i) panel type in Setup.
 #: 136: Shelly built-in relay (Device > Relay tab).
-PANEL_VERSION = "138"
+PANEL_VERSION = "140"
 
 _WWW_DIR = Path(__file__).parent / "www"
 _BUNDLE = "ar-nspanel-pro-config.js"

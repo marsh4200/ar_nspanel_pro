@@ -9778,7 +9778,7 @@ function RsCalendarSettings({ hass: h, rc: rc, save: save, fname: fn }) {
     ] }, s)) }) })
   ] });
 }
-function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utilities: elUtils }) {
+function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utilities: elUtils, part }) {
   const lbl = { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "16px 0 6px" };
   const seg = (val, opts, set) => /* @__PURE__ */ a.jsx("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: opts.map((o) => /* @__PURE__ */ a.jsx("button", { className: "btn " + (val === o[0] ? "primary" : "ghost"), onClick: () => set(o[0]), children: o[1] }, o[0])) });
   const lights = Array.from(new Set([].concat.apply([], R.map((x) => elList(x.lights))))).filter((e) => e.split(".")[0] === "light");
@@ -9797,28 +9797,12 @@ function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utili
     else delete m[k];
     save({ icons: Object.keys(m).length ? m : void 0 });
   };
-  return /* @__PURE__ */ a.jsxs("div", { style: { paddingTop: 4 }, children: [
+  // grouped by topic: Look shows one topic at a time (part), Panel behaviour shows the cards
+  const T = {
+    icons: [
     /* @__PURE__ */ a.jsx("div", { style: { ...lbl, marginTop: 6 }, children: "Single-button icons" }),
-    RS_BUTTONS.map((b) => /* @__PURE__ */ a.jsx(RsIconPick, { hass: h, keyName: b[0], label: b[1], value: rc.icons && rc.icons[b[0]], onChange: (v) => setIcon(b[0], v) }, b[0])),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Lights page" }),
-    /* @__PURE__ */ a.jsx(X, { label: "Layout", hint: "How the Lights page looks. Classic is the old light cards; all the others draw each lamp shining and dimming. The customer can also pick in Settings > Look > Designs on the panel: the newest choice is used (pushing a different one from here takes over again).", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: rc.lightsPage === "cards" ? "classic" : RS_LIGHT_LAYOUTS.some((o) => o[0] === rc.lightsPage) && (rc.v2 || rc.lightsPage !== "tall") ? rc.lightsPage : rc.v2 ? "tall" : "faders", onChange: (m) => save({ lightsPage: m.target.value === (rc.v2 ? "tall" : "faders") ? void 0 : m.target.value }), children: RS_LIGHT_LAYOUTS.filter((o) => rc.v2 || o[0] !== "tall").map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
-    /* @__PURE__ */ a.jsx(X, { label: "Utilities page", hint: "How the Utilities page shows its switches. Classic: the picture tiles. Living list: slim rows whose devices move when running. Flow: the water and power lines with each device on them. Switch plate: a wall plate of brass rocker switches. 3D slider: Pool, Irrigation and Geysers (and More) as big 3D icons that slide round and round; tap one for its switches. The customer can also pick in Settings > Look > Designs.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: RS_UTIL_LAYOUTS.some((o) => o[0] === rc.utilPage) ? rc.utilPage : "classic", onChange: (m) => save({ utilPage: m.target.value === "classic" ? void 0 : m.target.value }), children: RS_UTIL_LAYOUTS.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Clock screen" }),
-    /* @__PURE__ */ a.jsx(X, { label: "Clock screen", hint: "What the panel shows while it sleeps. Classic is the plain clock (set under Screen). Sun path and Moonlight use the home's location from Home Assistant. The customer can also pick in Settings > Look > Designs.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: RS_CLOCKS.some((o) => o[0] === rc.clockDesign) ? rc.clockDesign : "classic", onChange: (m) => save({ clockDesign: m.target.value === "classic" ? void 0 : m.target.value }), children: RS_CLOCKS.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Lamp drawings" }),
-    /* @__PURE__ */ a.jsx(X, { label: "Light drawing", hint: "Match each light: a pendant, filament bulb, downlight or LED glow per light (set below). They all dim with the brightness.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: look, onChange: (m) => save({ lightLook: m.target.value === "match" ? void 0 : m.target.value }), children: RS_LOOKS.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
-    /* @__PURE__ */ a.jsx(X, { label: "Light colour", hint: "The white each lamp shines in on the panel. Lights that report their colour to Home Assistant (colour temperature or RGB) always use their real colour; this is for plain dimmers. Dimming only changes how strong the light is, not its colour, except with \u201cDim to warm\u201d (white when bright, amber when low, like a filament or dim-to-warm lamp). Change single lights below.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: RS_TONES.some((o) => o[0] === rc.lightTone) ? rc.lightTone : "warm", onChange: (m) => save({ lightTone: m.target.value === "warm" ? void 0 : m.target.value }), children: RS_TONES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
-    lights.length > 0 && /* @__PURE__ */ a.jsx("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 8 }, children: lights.map((e) => /* @__PURE__ */ a.jsxs("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 13 }, children: [
-      /* @__PURE__ */ a.jsx("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: e, children: fn(e) }),
-      look === "match" && /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { width: 150 }, title: "Lamp drawing", value: (rc.lightTypes && rc.lightTypes[e]) || "", onChange: (m) => setMap("lightTypes", e, m.target.value), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "", children: "Auto (" + RS_LTYPES.filter((o) => o[0] === rsGuessLight(fn(e) + " " + e))[0][1] + ")" }),
-        RS_LTYPES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0]))
-      ] }),
-      /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { width: 130 }, title: "Light colour", value: (rc.lightTones && rc.lightTones[e]) || "", onChange: (m) => setMap("lightTones", e, m.target.value), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "", children: rsToneLabel(h, e, rc) }),
-        RS_TONES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0]))
-      ] })
-    ] }, e)) }),
+    RS_BUTTONS.map((b) => /* @__PURE__ */ a.jsx(RsIconPick, { hass: h, keyName: b[0], label: b[1], value: rc.icons && rc.icons[b[0]], onChange: (v) => setIcon(b[0], v) }, b[0]))
+  ].concat([
     utils.length > 0 && /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Utilities: picture for each switch" }),
     utils.length > 0 && /* @__PURE__ */ a.jsx("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }, children: utils.map((e) => {
       const cur = (rc.utilIcons && rc.utilIcons[e]) || "";
@@ -9831,35 +9815,66 @@ function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utili
           Object.keys(RS_LIB).map((k) => /* @__PURE__ */ a.jsx("option", { value: k, children: RS_LIB[k].n }, k))
         ] })
       ] }, e);
-    }) }),
-    covers.length > 0 && /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Shades: how each one is drawn" }),
+    }) })
+  ]),
+    lights: [
+    /* @__PURE__ */ a.jsx(X, { label: "Layout", hint: "How the Lights page looks. Classic is the old light cards; all the others draw each lamp shining and dimming. The customer can also pick in Settings > Look > Designs on the panel: the newest choice is used (pushing a different one from here takes over again).", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: rc.lightsPage === "cards" ? "classic" : RS_LIGHT_LAYOUTS.some((o) => o[0] === rc.lightsPage) && (rc.v2 || rc.lightsPage !== "tall") ? rc.lightsPage : rc.v2 ? "tall" : "faders", onChange: (m) => save({ lightsPage: m.target.value === (rc.v2 ? "tall" : "faders") ? void 0 : m.target.value }), children: RS_LIGHT_LAYOUTS.filter((o) => rc.v2 || o[0] !== "tall").map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
+    /* @__PURE__ */ a.jsx(X, { label: "Utilities page", hint: "How the Utilities page shows its switches. Classic: the picture tiles. Living list: slim rows whose devices move when running. Flow: the water and power lines with each device on them. Switch plate: a wall plate of brass rocker switches. 3D slider: Pool, Irrigation and Geysers (and More) as big 3D icons that slide round and round; tap one for its switches. The customer can also pick in Settings > Look > Designs.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: RS_UTIL_LAYOUTS.some((o) => o[0] === rc.utilPage) ? rc.utilPage : "classic", onChange: (m) => save({ utilPage: m.target.value === "classic" ? void 0 : m.target.value }), children: RS_UTIL_LAYOUTS.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) })
+  ],
+    clock: [
+    /* @__PURE__ */ a.jsx(X, { label: "Clock screen", hint: "What the panel shows while it sleeps. Classic is the plain clock (set under Screen). Sun path and Moonlight use the home's location from Home Assistant. The customer can also pick in Settings > Look > Designs.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: RS_CLOCKS.some((o) => o[0] === rc.clockDesign) ? rc.clockDesign : "classic", onChange: (m) => save({ clockDesign: m.target.value === "classic" ? void 0 : m.target.value }), children: RS_CLOCKS.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) })
+  ],
+    lamps: [
+    /* @__PURE__ */ a.jsx(X, { label: "Light drawing", hint: "Match each light: a pendant, filament bulb, downlight or LED glow per light (set below). They all dim with the brightness.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: look, onChange: (m) => save({ lightLook: m.target.value === "match" ? void 0 : m.target.value }), children: RS_LOOKS.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
+    /* @__PURE__ */ a.jsx(X, { label: "Light colour", hint: "The white each lamp shines in on the panel. Lights that report their colour to Home Assistant (colour temperature or RGB) always use their real colour; this is for plain dimmers. Dimming only changes how strong the light is, not its colour, except with \u201cDim to warm\u201d (white when bright, amber when low, like a filament or dim-to-warm lamp). Change single lights below.", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: RS_TONES.some((o) => o[0] === rc.lightTone) ? rc.lightTone : "warm", onChange: (m) => save({ lightTone: m.target.value === "warm" ? void 0 : m.target.value }), children: RS_TONES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }) }),
+    lights.length > 0 && /* @__PURE__ */ a.jsx("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 8 }, children: lights.map((e) => /* @__PURE__ */ a.jsxs("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 13 }, children: [
+      /* @__PURE__ */ a.jsx("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: e, children: fn(e) }),
+      look === "match" && /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { width: 150 }, title: "Lamp drawing", value: (rc.lightTypes && rc.lightTypes[e]) || "", onChange: (m) => setMap("lightTypes", e, m.target.value), children: [
+        /* @__PURE__ */ a.jsx("option", { value: "", children: "Auto (" + RS_LTYPES.filter((o) => o[0] === rsGuessLight(fn(e) + " " + e))[0][1] + ")" }),
+        RS_LTYPES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0]))
+      ] }),
+      /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { width: 130 }, title: "Light colour", value: (rc.lightTones && rc.lightTones[e]) || "", onChange: (m) => setMap("lightTones", e, m.target.value), children: [
+        /* @__PURE__ */ a.jsx("option", { value: "", children: rsToneLabel(h, e, rc) }),
+        RS_TONES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0]))
+      ] })
+    ] }, e)) })
+  ],
+    shades: [
     covers.length > 0 && /* @__PURE__ */ a.jsx("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }, children: covers.map((e) => /* @__PURE__ */ a.jsxs("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 13 }, children: [
       /* @__PURE__ */ a.jsx("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: e, children: fn(e) }),
       /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { width: 160 }, value: (rc.shadeTypes && rc.shadeTypes[e]) || "", onChange: (m) => setMap("shadeTypes", e, m.target.value), children: [
         /* @__PURE__ */ a.jsx("option", { value: "", children: "Auto (" + RS_STYPES.filter((o) => o[0] === rsGuessShade(fn(e) + " " + e))[0][1] + ")" }),
         RS_STYPES.map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0]))
       ] })
-    ] }, e)) }),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Small square panel (NSPanel Pro)" }),
-    /* @__PURE__ */ a.jsx(et, { title: "One button at a time", sub: "On the square 4-inch screen the home screen shows one big button; swipe left or right for the next, the background stays. Untick to keep the small grid. Bigger panels always show the grid.", on: !rc.squareGrid, onChange: (m) => save({ squareGrid: m ? void 0 : !0 }) }),
-    !rc.squareGrid && /* @__PURE__ */ a.jsx(et, { title: "Show the next buttons at the sides", sub: "The buttons before and after peek in faintly at the edges, so it's clear there's more to swipe to.", on: !!rc.peek, onChange: (m) => save({ peek: m ? !0 : void 0 }) }),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Customer settings" }),
-    /* @__PURE__ */ a.jsx(et, { title: "Settings button (gear)", sub: "Next to the clock. The customer can set brightness, screensaver time and a night schedule, pick a built-in background, glow and buttons, 12/24-hour clock and date language, a home room, tap sounds, see the panel info and clean the screen. Kept on the panel; untick to hide the gear.", on: rc.settingsOn !== !1, onChange: (m) => save({ settingsOn: m ? void 0 : !1 }) }),
-    /* @__PURE__ */ a.jsx(X, { label: "Installer PIN", hint: "Optional, 4 to 8 digits. Asked when someone opens the Panel tab in Settings, or holds the top-left corner of the panel for 3 seconds (the panel's setup screen). Inside the Panel tab, Installer setup then opens the setup screen without asking again. Display, Look and Clock & room stay open. A light lock against curious fingers, not a security code (it travels in the panel's settings).", children: /* @__PURE__ */ a.jsx("input", { className: "inp", inputMode: "numeric", placeholder: "e.g. 2580", value: rc.pin || "", onChange: (m) => {
-      const v = m.target.value.replace(/\D/g, "").slice(0, 8);
-      save({ pin: v || void 0 });
-    } }) }),
-    !!rc.pin && rc.pin.length < 4 && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80" }, children: "The PIN needs at least 4 digits to be used." }),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Calendar and reminders" }),
-    /* @__PURE__ */ a.jsx(et, { title: "Calendar button", sub: "A calendar next to the clock: events from your calendars, and reminders that Home Assistant sends to people's phones (Home Assistant app).", on: rc.calendarOn !== !1, onChange: (m) => save({ calendarOn: m ? void 0 : !1 }) }),
-    rc.calendarOn !== !1 && /* @__PURE__ */ a.jsx(RsCalendarSettings, { hass: h, rc: rc, save: save, fname: fn }),
-    /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Room Off and the music bar" }),
+    ] }, e)) })
+  ]
+  };
+  const box = (title, kids) => /* @__PURE__ */ a.jsxs("div", { className: "arcard", children: [/* @__PURE__ */ a.jsx("div", { className: "arcard-h", children: title }), ...kids] });
+  if (part === "panel") return /* @__PURE__ */ a.jsxs("div", { children: [
+    ezCard("power", "Room Off", [
     /* @__PURE__ */ a.jsx(et, { title: "Room Off also turns off the lights", sub: "Room Off always switches off the room's AC, speakers and TV. Untick to leave the lights as they are.", on: rc.roomOffLights !== !1, onChange: (m) => save({ roomOffLights: m ? void 0 : !1 }) }),
     /* @__PURE__ */ a.jsx(X, { label: "Music bar", hint: "The bar along the bottom only shows while something is playing.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: rc.musicBar === "room" ? "room" : "anywhere", onChange: (m) => save({ musicBar: m.target.value === "room" ? "room" : void 0 }), children: [
       /* @__PURE__ */ a.jsx("option", { value: "anywhere", children: "When music plays anywhere in the house" }),
       /* @__PURE__ */ a.jsx("option", { value: "room", children: "Only when it plays in the room on screen" })
     ] }) })
+  ]),
+    ezCard("gear", "Customer settings", [
+    /* @__PURE__ */ a.jsx(et, { title: "Settings button (gear)", sub: "Next to the clock. The customer can set brightness, screensaver time and a night schedule, pick a built-in background, glow and buttons, 12/24-hour clock and date language, a home room, tap sounds, see the panel info and clean the screen. Kept on the panel; untick to hide the gear.", on: rc.settingsOn !== !1, onChange: (m) => save({ settingsOn: m ? void 0 : !1 }) }),
+    /* @__PURE__ */ a.jsx(X, { label: "Installer PIN", hint: "Optional, 4 to 8 digits. Asked when someone opens the Panel tab in Settings, or holds the top-left corner of the panel for 3 seconds (the panel's setup screen). Inside the Panel tab, Installer setup then opens the setup screen without asking again. Display, Look and Clock & room stay open. A light lock against curious fingers, not a security code (it travels in the panel's settings).", children: /* @__PURE__ */ a.jsx("input", { className: "inp", inputMode: "numeric", placeholder: "e.g. 2580", value: rc.pin || "", onChange: (m) => {
+      const v = m.target.value.replace(/\D/g, "").slice(0, 8);
+      save({ pin: v || void 0 });
+    } }) }),
+    !!rc.pin && rc.pin.length < 4 && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80" }, children: "The PIN needs at least 4 digits to be used." })
+  ].concat([
+    /* @__PURE__ */ a.jsx(et, { title: "Calendar button", sub: "A calendar next to the clock: events from your calendars, and reminders that Home Assistant sends to people's phones (Home Assistant app).", on: rc.calendarOn !== !1, onChange: (m) => save({ calendarOn: m ? void 0 : !1 }) }),
+    rc.calendarOn !== !1 && /* @__PURE__ */ a.jsx(RsCalendarSettings, { hass: h, rc: rc, save: save, fname: fn })
+  ])),
+    ezCard("grid", "Small square panel (NSPanel Pro)", [
+    /* @__PURE__ */ a.jsx(et, { title: "One button at a time", sub: "On the square 4-inch screen the home screen shows one big button; swipe left or right for the next, the background stays. Untick to keep the small grid. Bigger panels always show the grid.", on: !rc.squareGrid, onChange: (m) => save({ squareGrid: m ? void 0 : !0 }) }),
+    !rc.squareGrid && /* @__PURE__ */ a.jsx(et, { title: "Show the next buttons at the sides", sub: "The buttons before and after peek in faintly at the edges, so it's clear there's more to swipe to.", on: !!rc.peek, onChange: (m) => save({ peek: m ? !0 : void 0 }) })
+  ])
   ] });
+  return /* @__PURE__ */ a.jsx("div", { style: { paddingTop: 4 }, children: (part && T[part]) || [] });
 }
 // --- Residence: Watch sources per room (Control4-style "What would you like to watch?") ---
 const RS_STEP_TYPES = [
@@ -9891,7 +9906,7 @@ const rsStepOpts = (h, e, kind) => {
 };
 const rsVolLabel = (m, n) => m === "mute" ? "Mute" : m === "unmute" ? "Unmute" : m === "set" ? "Volume to " + (n == null ? 30 : n) + "%" : "Volume " + m + " " + (n == null ? 2 : n);
 const rsWid = (name) => (String(name || "source").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "source") + "-" + Math.random().toString(36).slice(2, 6);
-function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: move, first, last, fname: fn }) {
+function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: move, first, last, fname: fn, roomPower }) {
   const [open, setOpen] = M.useState(!s.name);
   const [busy, setBusy] = M.useState(!1), [err, setErr] = M.useState(""), [cut, setCut] = M.useState(!0);
   const [typed, setTyped] = M.useState({}), [, poke] = M.useState(0);
@@ -9901,6 +9916,22 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
   const steps = Array.isArray(s.steps) ? s.steps : [];
   const setSteps = (v) => set({ ...s, steps: v });
   const exits = Array.isArray(s.exit) ? s.exit : [];
+  // Power for this source: every device it switches on, with what turns it off
+  const pdevs = [];
+  steps.forEach((st) => {
+    if (!st || !st.e || ["on", "input", "source", "app"].indexOf(st.t) < 0 || /^(scene|script)\./.test(st.e)) return;
+    if (/^(input_)?button\./.test(st.e) && !st.offE) return;
+    if (/^remote\./.test(st.e) && st.t !== "on") return;
+    let d = pdevs.filter((x) => x.e === st.e)[0];
+    if (!d) pdevs.push((d = { e: st.e, keep: !1 }));
+    if (st.off === !1) d.keep = !0;
+  });
+  [s.player, s.volume].forEach((e) => e && !pdevs.some((x) => x.e === e) && pdevs.push({ e, keep: !1 }));
+  const pOn = (d, k) => {
+    const sp = s.power && s.power[d.e], rp = roomPower && roomPower[d.e];
+    return sp && typeof sp[k] === "boolean" ? sp[k] : rp && typeof rp[k] === "boolean" ? rp[k] : !d.keep;
+  };
+  const setPower = (d, k, v) => set({ ...s, power: { ...(s.power || {}), [d.e]: { tv: pOn(d, "tv"), sw: pOn(d, "sw"), [k]: v } } });
   const setExits = (v) => set({ ...s, exit: v.length ? v : void 0 });
   // i: a start-up step's number, or "x" + n for the n-th leaving step
   const setStep = (i, m) => {
@@ -9990,18 +10021,23 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
           /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setList(list.filter((x, k) => k !== j)), children: "✕" })
         ] }, j);
       });
-  return /* @__PURE__ */ a.jsxs("div", { style: box, children: [
-    /* @__PURE__ */ a.jsxs("div", { style: row, children: [
-      /* @__PURE__ */ a.jsx("span", { style: lprev, children: logo ? /* @__PURE__ */ a.jsx("img", { alt: "", src: rsSrc(logo), style: { maxWidth: "86%", maxHeight: "86%", objectFit: "contain" } }) : /* @__PURE__ */ a.jsx("span", { style: { fontSize: 10, opacity: 0.6 }, children: "Logo" }) }),
-      /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "1 1 160px", minWidth: 0 }, placeholder: "Name on the panel, e.g. Netflix", value: s.name || "", onChange: (m) => set({ ...s, name: m.target.value }) }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: first, title: "Move up", onClick: () => move(-1), children: "↑" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: last, title: "Move down", onClick: () => move(1), children: "↓" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); }, children: open ? "Done" : "Edit" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: del, children: "Remove" })
+  const toggle = () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); };
+  return /* @__PURE__ */ a.jsxs("div", { className: "rssrc" + (open ? " on" : ""), children: [
+    /* @__PURE__ */ a.jsxs("div", { className: "rssrch", role: "button", tabIndex: 0, onClick: toggle, onKeyDown: (m) => (m.key === "Enter" || m.key === " ") && (m.preventDefault(), toggle()), children: [
+      /* @__PURE__ */ a.jsx("span", { className: "rssrclg", children: logo ? /* @__PURE__ */ a.jsx("img", { alt: "", src: rsSrc(logo) }) : (s.name || "?").slice(0, 2) }),
+      /* @__PURE__ */ a.jsx("b", { children: s.name || "New source" }),
+      /* @__PURE__ */ a.jsx("small", { children: steps.length + (steps.length === 1 ? " step" : " steps") }),
+      /* @__PURE__ */ a.jsx("span", { className: "rssrcchev", children: open ? "▴" : "▾" })
     ] }),
-    !open && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 6 }, children: steps.length ? steps.map((x) => (RS_STEP_TYPES.filter((q) => q[0] === x.t)[0] || [0, "Step"])[1] + (x.e ? " " + fn(x.e) : "") + (x.label || x.v ? " → " + (x.label || x.v) : "") + (x.t === "wait" ? " " + (x.s || 0) + " s" : "")).join(" · ") : "No steps yet" }),
-    open && /* @__PURE__ */ a.jsxs("div", { style: { marginTop: 10 }, children: [
-      /* @__PURE__ */ a.jsxs("div", { style: { ...row, fontSize: 13 }, children: [
+    open && /* @__PURE__ */ a.jsxs("div", { className: "rssrcb", children: [
+      /* @__PURE__ */ a.jsxs("div", { style: row, children: [
+        /* @__PURE__ */ a.jsx("span", { style: lprev, children: logo ? /* @__PURE__ */ a.jsx("img", { alt: "", src: rsSrc(logo), style: { maxWidth: "86%", maxHeight: "86%", objectFit: "contain" } }) : /* @__PURE__ */ a.jsx("span", { style: { fontSize: 10, opacity: 0.6 }, children: "Logo" }) }),
+        /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "1 1 160px", minWidth: 0 }, placeholder: "Name on the panel, e.g. Netflix", value: s.name || "", onChange: (m) => set({ ...s, name: m.target.value }) }),
+        /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: first, title: "Move up", onClick: () => move(-1), children: "↑" }),
+        /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: last, title: "Move down", onClick: () => move(1), children: "↓" }),
+        /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: del, children: "Remove" })
+      ] }),
+      /* @__PURE__ */ a.jsxs("div", { style: { ...row, fontSize: 13, marginTop: 8 }, children: [
         /* @__PURE__ */ a.jsxs("label", { className: "btn ghost", style: { position: "relative", overflow: "hidden" }, children: [
           busy ? "Uploading…" : logo ? "Change logo" : "Upload logo",
           /* @__PURE__ */ a.jsx("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", disabled: busy, style: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }, onChange: (m) => (up(m.target.files && m.target.files[0]), (m.target.value = "")) })
@@ -10010,15 +10046,25 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
         logo && /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => set({ ...s, logo: void 0 }), children: "No logo" })
       ] }),
       err && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80", marginTop: 6 }, children: err }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When it's tapped, in this order" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Each step can use a media player, a remote (sends a command, e.g. an IR blaster) or a button (pressed). Steps that are already done (TV on, already on HDMI 1) are skipped, so changing source only changes what's different. For a remote you can give its off command, for a button pick the button that switches it off. What goes off with the TV or on a source change is set per room under Devices and power." }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Steps" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run in order when the tile is tapped. A step that\u2019s already done (TV on, already on HDMI 1) is skipped, so changing source only changes what\u2019s different." }),
       stepRows(steps, setSteps, !1),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setSteps(steps.concat([{ t: steps.length ? "input" : "on" }])), children: "+ Add a step" }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When leaving this source" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Runs when another source is picked or the TV goes off, before anything is switched off. For what can't be undone by itself, e.g. a scene that puts the lights back. Which devices go off is set per room under Devices and power." }),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setSteps(steps.concat([{ t: steps.length ? "input" : "on" }])), children: "+ Add step" }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Power for " + (s.name || "this source") }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "TV off: what goes off when TV off (or Room Off) is pressed on " + (s.name || "this source") + ". Change source: what goes off when you leave it for a source that doesn't use it; left on, its playback is stopped. What the next source also uses stays on." }),
+      pdevs.length ? /* @__PURE__ */ a.jsxs("div", { children: [
+        /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 80px 110px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "TV off" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Change source" })] }),
+        pdevs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 80px 110px", gap: 6, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
+          /* @__PURE__ */ a.jsx("span", { style: { minWidth: 0 }, children: fn(d.e) }),
+          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d, "tv"), onChange: (v) => setPower(d, "tv", v) }) }),
+          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d, "sw"), onChange: (v) => setPower(d, "sw", v) }) })
+        ] }, d.e))
+      ] }) : /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Add a Turn on (or input / app) step, a play / pause or a volume device and it shows here." }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When leaving " + (s.name || "this source") + " (optional steps)" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run before anything goes off, when another source is picked or the TV goes off. For what can't be undone by itself, e.g. a scene that puts the lights back." }),
       stepRows(exits, setExits, !0),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setExits(exits.concat([{ t: "scene" }])), children: "+ Add a leaving step" }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "The remote on the panel" }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Remote on the panel" }),
       /* @__PURE__ */ a.jsxs("div", { style: row, children: [
         /* @__PURE__ */ a.jsx("span", { style: { width: 120, fontSize: 13 }, children: "Arrows and OK" }),
         /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { flex: "1 1 180px", minWidth: 0 }, value: (s.remote && s.remote.e) || "", onChange: (m) => {
@@ -10065,38 +10111,11 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: 
     r({ elegant: next });
   };
   const tv = elList(room.watch)[0];
-  // Devices and power: every device the room's sources switch on, with what turns it off
-  const power = room.rsWatchPower && typeof room.rsWatchPower === "object" ? room.rsWatchPower : {};
-  const savePower = (e, k, v) => {
-    const cur = power[e] || {};
-    const p = { ...power, [e]: { tv: cur.tv, sw: cur.sw, [k]: v } };
-    const next = { ...cfg, rooms: rooms.map((x, n) => (n === i ? { ...x, rsWatchPower: p } : x)) };
-    ["title", "lights", "climate", "music", "shades", "scenes"].forEach((k2) => delete next[k2]);
-    r({ elegant: next });
-  };
-  const devs = [];
-  const devAdd = (e, name, keep) => {
-    let d = devs.filter((x) => x.e === e)[0];
-    if (!d) devs.push((d = { e, by: [], keep: !1 }));
-    if (name && d.by.indexOf(name) < 0) d.by.push(name);
-    if (keep) d.keep = !0;
-  };
-  list.forEach((sc) => {
-    const nm = sc.name || "Source";
-    (Array.isArray(sc.steps) ? sc.steps : []).forEach((st) => {
-      if (!st || !st.e || ["on", "input", "source", "app"].indexOf(st.t) < 0 || /^(scene|script)\./.test(st.e)) return;
-      if (/^(input_)?button\./.test(st.e) && !st.offE) return;
-      if (/^remote\./.test(st.e) && st.t !== "on") return;
-      devAdd(st.e, nm, st.off === !1);
-    });
-    [sc.player, sc.volume].forEach((e) => e && devAdd(e, nm, !1));
-  });
-  const pOn = (d, k) => (power[d.e] && typeof power[d.e][k] === "boolean" ? power[d.e][k] : !d.keep);
   const add = () => saveList(list.concat([{ id: rsWid(""), name: "", steps: tv ? [{ t: "on", e: tv }, { t: "input", e: tv }] : [{ t: "on" }] }]));
   return /* @__PURE__ */ a.jsxs("div", { children: [
-    /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 8 }, children: inRoom ? "Tapping Watch on this room's panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps (TV on, input, receiver source, app, lights) and ticks them off, then shows the remote. With no sources here, Watch shows this room's TVs." : "Tapping Watch on the panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps in Home Assistant (TV on, input, receiver source, app, lights) and ticks them off on the panel, then shows the remote. Without sources, Watch shows the room's TVs as before." }),
+    !list.length && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { margin: "2px 0 6px" }, children: "None yet. A special source is a tile on the panel\u2019s Watch page (Netflix, DStv, Kodi…) that runs its steps when tapped, then shows its remote. Without any, Watch shows the room\u2019s TVs." }),
     !inRoom && rooms.length > 1 && /* @__PURE__ */ a.jsx(X, { label: "Room", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: i, onChange: (m) => setRi(Number(m.target.value)), children: rooms.map((x, k) => /* @__PURE__ */ a.jsx("option", { value: k, children: (x.name || "Room " + (k + 1)) + (Array.isArray(x.rsWatch) && x.rsWatch.length ? " (" + x.rsWatch.length + ")" : "") }, k)) }) }),
-    list.map((s, k) => /* @__PURE__ */ a.jsx(RsWatchSource, { hass: h, src: s, fname: fn, first: k === 0, last: k === list.length - 1,
+    list.map((s, k) => /* @__PURE__ */ a.jsx(RsWatchSource, { hass: h, src: s, fname: fn, roomPower: room.rsWatchPower, first: k === 0, last: k === list.length - 1,
       onChange: (v) => saveList(list.map((x, n) => (n === k ? { ...v, id: x.id || rsWid(v.name) } : x))),
       onRemove: () => saveList(list.filter((x, n) => n !== k)),
       onMove: (d) => {
@@ -10107,17 +10126,7 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: 
         v[j] = list[k];
         saveList(v);
       } }, s.id || k)),
-    devs.length > 0 && /* @__PURE__ */ a.jsxs("div", { style: { border: "1px solid var(--divider, rgba(127,127,127,.25))", borderRadius: 12, padding: "10px 12px", marginTop: 12, background: "var(--surface, rgba(255,255,255,.03))" }, children: [
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", marginBottom: 4 }, children: "Devices and power" + (room.name && !inRoom ? " · " + room.name : "") }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Like Control4 and Savant: TV off (and Room Off) switches off what's ticked. Changing source switches off what the new source doesn't use, if ticked; a device left on has its playback stopped. A device the new source also uses (the TV, the amp) stays on and only changes input." }),
-      /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 92px 112px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device (used by)" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Off at TV off" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Off on change" })] }),
-      devs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 92px 112px", gap: 6, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
-        /* @__PURE__ */ a.jsxs("span", { style: { minWidth: 0 }, children: [fn(d.e), /* @__PURE__ */ a.jsx("small", { style: { display: "block", opacity: 0.6, fontSize: 12 }, children: d.by.join(", ") })] }),
-        /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: /* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: pOn(d, "tv"), title: "Switched off by TV off and Room Off", onChange: (m) => savePower(d.e, "tv", m.target.checked) }) }),
-        /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: /* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: pOn(d, "sw"), title: "Switched off when changing to a source that doesn't use it (untick: it stays on, playback stopped)", onChange: (m) => savePower(d.e, "sw", m.target.checked) }) })
-      ] }, d.e))
-    ] }),
-    /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 10 }, onClick: add, children: inRoom ? "+ Add a TV source to " + (room.name ? "the " + room.name.toLowerCase() : "this room") : "+ Add a source" + (rooms.length > 1 ? " to " + (room.name || "this room") : "") })
+    /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 10 }, onClick: add, children: "+ Add special source" + (!inRoom && rooms.length > 1 ? " to " + (room.name || "this room") : "") })
   ] });
 }
 
@@ -10349,7 +10358,7 @@ function ResidenceLook({ hass: h, device: t, onChange: r, rooms: R, fname: fn })
   ] }, key);
   const seg = (val, opts, set, dots) => /* @__PURE__ */ a.jsx("div", { className: "rsseg", children: opts.map((o) => /* @__PURE__ */ a.jsxs("button", { type: "button", "aria-pressed": val === o[0] ? "true" : "false", onClick: () => set(o[0]), children: [dots && /* @__PURE__ */ a.jsx("i", { className: "rsdot", style: { background: o[2] } }), o[1]] }, o[0])) });
   const step = (n, title, now, hint, body) => /* @__PURE__ */ a.jsxs("div", { className: "rsstep", children: [
-    /* @__PURE__ */ a.jsxs("div", { className: "rssh", children: [/* @__PURE__ */ a.jsx("span", { className: "rsnum", children: n }), /* @__PURE__ */ a.jsx("h3", { children: title }), /* @__PURE__ */ a.jsx("span", { className: "rsnow", children: now })] }),
+    /* @__PURE__ */ a.jsxs("div", { className: "rssh", children: [/* @__PURE__ */ n != null && /* @__PURE__ */ a.jsx("span", { className: "rsnum", children: n }), /* @__PURE__ */ a.jsx("h3", { children: title }), /* @__PURE__ */ a.jsx("span", { className: "rsnow", children: now })] }),
     hint && /* @__PURE__ */ a.jsx("div", { className: "rshint", children: hint }),
     body
   ] });
@@ -10365,14 +10374,37 @@ function ResidenceLook({ hass: h, device: t, onChange: r, rooms: R, fname: fn })
     ["Glow", RS_GLOWS.filter((o) => o[0] === glow)[0][1], rsGlowOf(saved) !== glow]
   ];
   const lookChanged = rows.some((x) => x[2]);
-  return /* @__PURE__ */ a.jsxs("div", { className: "rsx", style: { marginTop: 18, "--acc": glowRgb }, children: [
+  // Look: a grid of tiles (what each is set to now); a tile opens that one setting,
+  // with the live preview beside it
+  const [tile, setTile] = M.useState(null);
+  const lname = (L, v, d) => ((L.filter((o) => o[0] === v)[0] || [0, d])[1]);
+  const lpage = rc.lightsPage === "cards" ? "classic" : RS_LIGHT_LAYOUTS.some((o) => o[0] === rc.lightsPage) && (rc.v2 || rc.lightsPage !== "tall") ? rc.lightsPage : rc.v2 ? "tall" : "faders";
+  const covers = Array.from(new Set([].concat.apply([], R.map((x) => elList(x.shades))))).filter((e) => e.split(".")[0] === "cover");
+  const TILES = [
+    ["bg", "Background", bgName(bg), "photo"],
+    ["icons", "Icons", RS_ICON_MODES.filter((o) => o[0] === mode)[0][1], "grid"],
+    ["look", "Button look", rsLookName(look), "circle"],
+    ["glow", "Glow when on", RS_GLOWS.filter((o) => o[0] === glow)[0][1], "sun"],
+    ["clock", "Clock screen", lname(RS_CLOCKS, rc.clockDesign, "Classic"), "clock"],
+    ["lights", "Lights page", lname(RS_LIGHT_LAYOUTS, lpage, "Faders").replace(/ \(.*\)$/, ""), "lights"],
+    ["lamps", "Lamp drawings", lname(RS_LOOKS, rc.lightLook || "match", "Match each light"), "lamp"],
+    ["shades", "Shades drawing", covers.length ? "Per shade" : "No shades yet", "shades"]
+  ];
+  const more = (part) => /* @__PURE__ */ a.jsx(ResidenceMore, { hass: h, rc: rc, save: save, rooms: R, fname: fn, utilities: elList((t.elegant || {}).utilities), part });
+  const tileOf = (k) => TILES.filter((x) => x[0] === k)[0];
+  return /* @__PURE__ */ a.jsxs("div", { className: "rsx", style: { marginTop: 4, "--acc": glowRgb }, children: [
     /* @__PURE__ */ a.jsx("style", { children: RS_EDIT_CSS }),
-    /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: "#c9a46a", margin: "0 0 4px" }, children: "Residence look" }),
-    /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 10 }, children: "Only used by the Residence style. Pick in the four steps; the square on the right shows the panel as it will look. Each room can have its own photo too (open the room above)." }),
-    /* @__PURE__ */ a.jsx(RsReadPanel, { hass: h, device: t, onChange: r }),
+
     /* @__PURE__ */ a.jsxs("div", { className: "rslay", children: [
       /* @__PURE__ */ a.jsxs("div", { className: "rsmain", children: [
-        step(1, "Background", bgName(bg), "The photo behind the buttons. Built-in ones, or upload a photo of the house.", /* @__PURE__ */ a.jsxs("div", { children: [
+        !tile && /* @__PURE__ */ a.jsx("div", { className: "rstgrid", children: TILES.map((x) => /* @__PURE__ */ a.jsxs("button", { type: "button", className: "rstcard", onClick: () => setTile(x[0]), children: [
+          /* @__PURE__ */ a.jsx("span", { className: "rstic", children: ezSvg(x[3], 18) }),
+          /* @__PURE__ */ a.jsxs("span", { className: "rsttx", children: [/* @__PURE__ */ a.jsx("b", { children: x[1] }), /* @__PURE__ */ a.jsx("small", { children: x[2] })] }),
+          /* @__PURE__ */ a.jsx("span", { className: "rstgo", children: "›" })
+        ] }, x[0])) }),
+        !tile && /* @__PURE__ */ a.jsx(RsReadPanel, { hass: h, device: t, onChange: r }),
+        tile && /* @__PURE__ */ a.jsx("button", { type: "button", className: "btn ghost", style: { marginBottom: 10 }, onClick: () => setTile(null), children: "‹ All look settings" }),
+        tile === "bg" && step(null, "Background", bgName(bg), "The photo behind the buttons. Built-in ones, or upload a photo of the house.", /* @__PURE__ */ a.jsxs("div", { children: [
           RS_BG_GROUPS.map((g) => /* @__PURE__ */ a.jsxs(M.Fragment, { children: [
             /* @__PURE__ */ a.jsx("div", { className: "rsgrp", children: g }),
             /* @__PURE__ */ a.jsxs("div", { className: "rstiles", children: [
@@ -10387,20 +10419,16 @@ function ResidenceLook({ hass: h, device: t, onChange: r, rooms: R, fname: fn })
           ] }, g)),
           err && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80", marginTop: 6 }, children: err })
         ] })),
-        step(2, "Icons", RS_ICON_MODES.filter((o) => o[0] === mode)[0][1], "What's drawn on each button. Change single buttons (for example your own logo on Listen) under More options.", seg(mode, RS_ICON_MODES, setMode)),
-        step(3, "Button look", rsLookName(look), "Pick one. The first group draws a button behind each icon; the second has no button, just the icon with a 3D effect.", /* @__PURE__ */ a.jsxs("div", { children: [
+        tile === "icons" && step(null, "Icons", RS_ICON_MODES.filter((o) => o[0] === mode)[0][1], "What's drawn on each button. Single buttons (for example your own logo on Listen) are below.", seg(mode, RS_ICON_MODES, setMode)),
+        tile === "icons" && step(null, "Single buttons and utilities", "", "", more("icons")),
+        tile === "look" && step(null, "Button look", rsLookName(look), "Pick one. The first group draws a button behind each icon; the second has no button, just the icon with a 3D effect.", /* @__PURE__ */ a.jsxs("div", { children: [
           /* @__PURE__ */ a.jsx("div", { className: "rsgrp", children: "With a button behind" }),
           /* @__PURE__ */ a.jsx("div", { className: "rstiles", children: RS_LOOK_BTN.map(lookTile) }),
           /* @__PURE__ */ a.jsx("div", { className: "rsgrp", children: "Icons only (no circle)" }),
           /* @__PURE__ */ a.jsx("div", { className: "rstiles", children: RS_LOOK_BARE.map(lookTile) })
         ] })),
-        step(4, "Glow when on", RS_GLOWS.filter((o) => o[0] === glow)[0][1], "", seg(glow, RS_GLOWS, (v) => save({ accent: v === "warm" ? void 0 : v }), !0)),
-        /* @__PURE__ */ a.jsxs("details", { className: "rsmore", children: [
-          /* @__PURE__ */ a.jsxs("summary", { children: ["More options", /* @__PURE__ */ a.jsx("small", { children: "Single-button icons and uploads, light drawings, shades, customer settings and PIN, calendar, Room Off and the music bar. Watch sources (what to watch) are set in each room." })] }),
-          /* @__PURE__ */ a.jsx(ResidenceMore, { hass: h, rc: rc, save: save, rooms: R, fname: fn, utilities: elList((t.elegant || {}).utilities) }),
-          /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "20px 0 6px" }, children: "Watch sources (what to watch)" }),
-          /* @__PURE__ */ a.jsx("div", { className: "hint", children: "These are now set in each room: open the room (the Rooms step, or the room under All settings) and use \"What to watch in …\" under its TVs." })
-        ] })
+        tile === "glow" && step(null, "Glow when on", RS_GLOWS.filter((o) => o[0] === glow)[0][1], "", seg(glow, RS_GLOWS, (v) => save({ accent: v === "warm" ? void 0 : v }), !0)),
+        tile && ["clock", "lights", "lamps", "shades"].indexOf(tile) >= 0 && step(null, tileOf(tile)[1], tileOf(tile)[2], "", more(tile))
       ] }),
       /* @__PURE__ */ a.jsx("div", { className: "rsside", children: /* @__PURE__ */ a.jsxs("div", { className: "rspv", children: [
         /* @__PURE__ */ a.jsxs("div", { className: "rspvh", children: [/* @__PURE__ */ a.jsx("b", { children: "Live preview" }), /* @__PURE__ */ a.jsx("span", { className: "rschip " + (dirty ? "dirty" : "clean"), children: SV.saving ? "Saving…" : dirty ? "Not saved yet" : "Saved" })] }),
@@ -10422,8 +10450,9 @@ function ResidenceLook({ hass: h, device: t, onChange: r, rooms: R, fname: fn })
 // devices by their names, the ones in that Home Assistant area first. "Import
 // from Home Assistant areas" makes the rooms in one go. Same settings as the
 // long page ("All settings"), which stays one click away.
-const EZ_CSS = ".ez{--ez-acc:#26a9e0}.ez .ezsteps{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.ez .ezstep{font:inherit;font-size:13.5px;display:flex;align-items:center;gap:8px;color:var(--text2);background:transparent;border:1px solid var(--divider,rgba(127,127,127,.3));border-radius:999px;padding:6px 14px 6px 7px;cursor:pointer}.ez .ezstep b{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--surface2,rgba(127,127,127,.18));color:var(--text);font-size:12px}.ez .ezstep.on{border-color:var(--ez-acc);color:var(--text);background:rgba(38,169,224,.12)}.ez .ezstep.on b{background:var(--ez-acc);color:#04131b}.ez .ezstep.done b{background:#44c27a;color:#04131b}.ez .ezgrid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start}.ez .ezleft>div+div{margin-top:14px}@media (max-width:760px){.ez .ezgrid{grid-template-columns:1fr}}.ez .ezbox{background:var(--surface,rgba(127,127,127,.06));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:14px;padding:12px}.ez .ezh{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text2);margin:0 0 10px}.ez .ezroom{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--text);background:var(--surface2,rgba(127,127,127,.1));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:12px;padding:9px;margin-bottom:8px;cursor:pointer}.ez .ezroom.on{border-color:var(--ez-acc);background:rgba(38,169,224,.1)}.ez .ezri{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(242,184,102,.16);color:#f2b866;flex:none}.ez .ezroom b{display:block;font-weight:600}.ez .ezroom small{display:block;color:var(--text2);font-size:12px}.ez .ezst{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;color:var(--ez-acc);border:1px solid rgba(38,169,224,.5);border-radius:999px;padding:0 7px}.ez .ezimp{background:rgba(38,169,224,.1);border:1px solid rgba(38,169,224,.4);border-radius:12px;padding:10px;margin-bottom:10px;font-size:13px}.ez .ezimp b{display:block;margin-bottom:2px}.ez .ezimp small{color:var(--text2)}.ez .ezcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.ez .ezcat{background:var(--surface2,rgba(127,127,127,.08));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:14px;padding:11px}.ez .ezcat.empty{border-style:dashed;background:transparent}.ez .ezch{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ez .ezci{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:rgba(242,184,102,.14);color:#f2b866;flex:none}.ez .ezch b{font-weight:600;display:block}.ez .ezch small{display:block;color:var(--text2);font-size:12px}.ez .ezn{margin-left:auto;font-size:12px;color:var(--text2)}.ez .ezchip{display:flex;align-items:center;gap:8px;background:var(--surface,rgba(127,127,127,.12));border-radius:9px;padding:5px 6px 5px 9px;margin-bottom:6px;font-size:13.5px}.ez .ezchip>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ez .ezchip>.ezname{flex:1 1 220px;cursor:text}.ez .ezchip>.ezren{flex:1 1 220px}.ez .ezname b{font-weight:500}.ez .ezname small{display:block;font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis}.ez .ezren{flex:1;min-width:120px;font:inherit;font-size:13.5px;padding:3px 7px;border-radius:7px;border:1px solid var(--ez-acc);background:var(--surface2,#2b333e);color:var(--text);outline:none}.ez .ezpen{font-size:14px;opacity:.7}.ez .ezpen:hover{opacity:1;color:var(--ez-acc)}.ez .ezdot{width:8px;height:8px;border-radius:4px;background:#5a6270;flex:none}.ez .ezdot.on{background:#f2b866;box-shadow:0 0 8px rgba(242,184,102,.7)}.ez .ezdot.na{background:#e8705a}.ez .ezchip{flex-wrap:wrap}.ez .ezchip select{font:inherit;font-size:12px;max-width:150px;padding:2px 4px;border-radius:7px;background:var(--surface2,#2b333e);color:var(--text);border:1px solid var(--divider,rgba(127,127,127,.3))}.ez .ezx{border:0;background:none;color:var(--text2);cursor:pointer;font-size:16px;line-height:1;padding:0 4px}.ez .ezplus{font:inherit;font-size:13px;font-weight:600;color:var(--ez-acc);background:transparent;border:1px solid var(--divider,rgba(127,127,127,.3));border-radius:9px;padding:5px 10px;cursor:pointer;margin-top:2px}.ez .ezplus:disabled{opacity:.45;cursor:default}.ez .ezov{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}.ez .ezpk{width:min(560px,100%);max-height:min(640px,90vh);display:flex;flex-direction:column;background:var(--card-bg,var(--surface,#1c2026));border:1px solid var(--divider,rgba(127,127,127,.3));border-radius:16px;overflow:hidden;color:var(--text)}.ez .ezpk header{padding:14px 16px;border-bottom:1px solid var(--divider,rgba(127,127,127,.25))}.ez .ezpk header b{font-size:16px}.ez .ezpk .ezls{overflow-y:auto;padding:6px 16px}.ez .ezgr{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);margin:10px 0 4px;font-weight:700}.ez .ezpk label{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;cursor:pointer}.ez .ezpk label:hover{background:rgba(127,127,127,.1)}.ez .ezpk label small{display:block;color:var(--text2);font-size:12px}.ez .ezpk em{font-style:normal;font-size:11px;color:var(--ez-acc);border:1px solid rgba(38,169,224,.5);border-radius:999px;padding:0 7px;margin-left:auto;white-space:nowrap}.ez .ezpk footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 16px;border-top:1px solid var(--divider,rgba(127,127,127,.25))}.ez .ezscr{position:relative;aspect-ratio:5/3;border-radius:10px;overflow:hidden;background:#1b1d24 center/cover;border:6px solid #0b0c0e;color:#f4f1ea}.ez .ezscr::after{content:\"\";position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 35%,rgba(0,0,0,.55))}.ez .eztb{position:absolute;left:8px;right:8px;top:6px;display:flex;justify-content:space-between;font-size:11px;z-index:2}.ez .ezbtns{position:absolute;left:6px;right:6px;top:24px;bottom:18px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px 8px;z-index:2}.ez .ezpb{width:50px;text-align:center;font-size:9px}.ez .ezpb i{display:grid;place-items:center;width:32px;height:32px;margin:0 auto 2px;border-radius:16px;border:1.5px solid rgba(255,255,255,.75);background:rgba(0,0,0,.3)}.ez .ezpb.lit i{border-color:#f2b866;box-shadow:0 0 10px -2px rgba(242,184,102,.9)}.ez .ezpb svg{width:16px;height:16px}.ez .ezwarn{margin-top:10px;font-size:12.5px;color:#ffcc80}.ez .eznav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}.ez .ezchk{list-style:none;margin:0;padding:0}.ez .ezchk li{display:flex;gap:10px;align-items:flex-start;background:var(--surface2,rgba(127,127,127,.08));border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:13.5px}.ez .ezchk li i{width:20px;height:20px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:12px;background:#44c27a;color:#04131b;flex:none}.ez .ezchk li.w i{background:#ffb74d}.ez .ezview{display:flex;gap:6px;margin:0 0 10px}.ez .ezview button{font:inherit;font-size:12.5px;border-radius:999px;padding:5px 12px;border:1px solid var(--divider,rgba(127,127,127,.3));background:transparent;color:var(--text2);cursor:pointer}.ez .ezview button[aria-pressed=\"true\"]{border-color:var(--ez-acc);color:var(--text);background:rgba(38,169,224,.12)}";
-const EZ_STEPS = ["Style", "Rooms", "Whole house", "Look", "Check & push"];
+const EZ_CSS = ".ez .arcard .togrow{padding:9px 0}.ez .arcard .togrow:first-of-type{padding-top:4px}.ez .tog:not(.on){background:rgba(127,127,127,.38)}.ez .ezroomcol .ezcats{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.ez .ezroomcol .ezcat.wide{grid-column:1/-1}.ez .ezsecs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.ez .ezsec{font:inherit;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--divider,rgba(127,127,127,.3));background:transparent;color:inherit;opacity:.8;cursor:pointer}.ez .ezsec.on{border-color:var(--ez-acc);opacity:1;background:rgba(38,169,224,.12)}.ez .arcard{background:var(--surface,rgba(127,127,127,.06));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:14px;padding:12px 14px;margin-bottom:12px}.ez .arcard-h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px;margin-bottom:4px}.ez .arcard-h svg{opacity:.7;flex:none}.ez .arcard .togrow+.togrow{border-top:1px solid var(--divider,rgba(127,127,127,.18))}.ez .ezroomcol{min-width:0}.ez .ezwatch{margin-top:12px}.ez .ezwatch>.ezcat{padding:12px 14px}.ez .ezsl{font-size:12px;opacity:.7;margin:14px 0 2px}.ez .rssrc{border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:12px;margin-top:6px;overflow:hidden}.ez .rssrc.on{border-color:var(--ez-acc)}.ez .rssrch{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer}.ez .rssrch b{font-weight:500}.ez .rssrch small{margin-left:auto;opacity:.65;font-size:12px}.ez .rssrclg{width:32px;height:32px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:11px;background:repeating-conic-gradient(#2b2d32 0 25%,#1f2125 0 50%) 0 0/10px 10px;color:#ccc;overflow:hidden;text-transform:uppercase}.ez .rssrclg img{max-width:86%;max-height:86%;object-fit:contain}.ez .rssrcchev{opacity:.6}.ez .rssrcb{padding:10px 12px 12px;border-top:1px solid var(--divider,rgba(127,127,127,.2))}.ez .rstgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:12px}.ez .rstcard{font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--divider,rgba(127,127,127,.25));background:var(--surface,rgba(127,127,127,.06));cursor:pointer}.ez .rstcard:hover{border-color:var(--ez-acc)}.ez .rstic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(242,184,102,.14);color:#f2b866;flex:none}.ez .rsttx{display:flex;flex-direction:column;min-width:0}.ez .rsttx b{font-weight:600;font-size:14px}.ez .rsttx small{opacity:.65;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ez .rstgo{margin-left:auto;opacity:.5;font-size:18px}.ez .ezbar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border-radius:14px;background:var(--card-background-color,var(--surface2,#1c2127));border:1px solid var(--divider,rgba(127,127,127,.3));box-shadow:0 -6px 18px rgba(0,0,0,.18);font-size:13.5px}.ez .ezbdot{width:9px;height:9px;border-radius:50%;background:#5fcf7f;flex:none}.ez .ezbar.dirty .ezbdot{background:#f2b866}.ez .ezbw{color:#f2b866;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ez .ezbar .btn{margin-left:auto}.ez{--ez-acc:#26a9e0}.ez .ezsteps{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.ez .ezstep{font:inherit;font-size:13.5px;display:flex;align-items:center;gap:8px;color:var(--text2);background:transparent;border:1px solid var(--divider,rgba(127,127,127,.3));border-radius:999px;padding:6px 14px 6px 7px;cursor:pointer}.ez .ezstep b{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--surface2,rgba(127,127,127,.18));color:var(--text);font-size:12px}.ez .ezstep.on{border-color:var(--ez-acc);color:var(--text);background:rgba(38,169,224,.12)}.ez .ezstep.on b{background:var(--ez-acc);color:#04131b}.ez .ezstep.done b{background:#44c27a;color:#04131b}.ez .ezgrid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start}.ez .ezleft>div+div{margin-top:14px}@media (max-width:760px){.ez .ezgrid{grid-template-columns:1fr}}.ez .ezbox{background:var(--surface,rgba(127,127,127,.06));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:14px;padding:12px}.ez .ezh{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text2);margin:0 0 10px}.ez .ezroom{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--text);background:var(--surface2,rgba(127,127,127,.1));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:12px;padding:9px;margin-bottom:8px;cursor:pointer}.ez .ezroom.on{border-color:var(--ez-acc);background:rgba(38,169,224,.1)}.ez .ezri{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(242,184,102,.16);color:#f2b866;flex:none}.ez .ezroom b{display:block;font-weight:600}.ez .ezroom small{display:block;color:var(--text2);font-size:12px}.ez .ezst{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;color:var(--ez-acc);border:1px solid rgba(38,169,224,.5);border-radius:999px;padding:0 7px}.ez .ezimp{background:rgba(38,169,224,.1);border:1px solid rgba(38,169,224,.4);border-radius:12px;padding:10px;margin-bottom:10px;font-size:13px}.ez .ezimp b{display:block;margin-bottom:2px}.ez .ezimp small{color:var(--text2)}.ez .ezcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.ez .ezcat{background:var(--surface2,rgba(127,127,127,.08));border:1px solid var(--divider,rgba(127,127,127,.25));border-radius:14px;padding:11px}.ez .ezcat.empty{border-style:dashed;background:transparent}.ez .ezch{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ez .ezci{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:rgba(242,184,102,.14);color:#f2b866;flex:none}.ez .ezch b{font-weight:600;display:block}.ez .ezch small{display:block;color:var(--text2);font-size:12px}.ez .ezn{margin-left:auto;font-size:12px;color:var(--text2)}.ez .ezchip{display:flex;align-items:center;gap:8px;background:var(--surface,rgba(127,127,127,.12));border-radius:9px;padding:5px 6px 5px 9px;margin-bottom:6px;font-size:13.5px}.ez .ezchip>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ez .ezchip>.ezname{flex:1 1 220px;cursor:text}.ez .ezchip>.ezren{flex:1 1 220px}.ez .ezname b{font-weight:500}.ez .ezname small{display:block;font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis}.ez .ezren{flex:1;min-width:120px;font:inherit;font-size:13.5px;padding:3px 7px;border-radius:7px;border:1px solid var(--ez-acc);background:var(--surface2,#2b333e);color:var(--text);outline:none}.ez .ezpen{font-size:14px;opacity:.7}.ez .ezpen:hover{opacity:1;color:var(--ez-acc)}.ez .ezdot{width:8px;height:8px;border-radius:4px;background:#5a6270;flex:none}.ez .ezdot.on{background:#f2b866;box-shadow:0 0 8px rgba(242,184,102,.7)}.ez .ezdot.na{background:#e8705a}.ez .ezchip{flex-wrap:wrap}.ez .ezchip select{font:inherit;font-size:12px;max-width:150px;padding:2px 4px;border-radius:7px;background:var(--surface2,#2b333e);color:var(--text);border:1px solid var(--divider,rgba(127,127,127,.3))}.ez .ezx{border:0;background:none;color:var(--text2);cursor:pointer;font-size:16px;line-height:1;padding:0 4px}.ez .ezplus{font:inherit;font-size:13px;font-weight:600;color:var(--ez-acc);background:transparent;border:1px solid var(--divider,rgba(127,127,127,.3));border-radius:9px;padding:5px 10px;cursor:pointer;margin-top:2px}.ez .ezplus:disabled{opacity:.45;cursor:default}.ez .ezov{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}.ez .ezpk{width:min(560px,100%);max-height:min(640px,90vh);display:flex;flex-direction:column;background:var(--card-bg,var(--surface,#1c2026));border:1px solid var(--divider,rgba(127,127,127,.3));border-radius:16px;overflow:hidden;color:var(--text)}.ez .ezpk header{padding:14px 16px;border-bottom:1px solid var(--divider,rgba(127,127,127,.25))}.ez .ezpk header b{font-size:16px}.ez .ezpk .ezls{overflow-y:auto;padding:6px 16px}.ez .ezgr{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);margin:10px 0 4px;font-weight:700}.ez .ezpk label{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;cursor:pointer}.ez .ezpk label:hover{background:rgba(127,127,127,.1)}.ez .ezpk label small{display:block;color:var(--text2);font-size:12px}.ez .ezpk em{font-style:normal;font-size:11px;color:var(--ez-acc);border:1px solid rgba(38,169,224,.5);border-radius:999px;padding:0 7px;margin-left:auto;white-space:nowrap}.ez .ezpk footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 16px;border-top:1px solid var(--divider,rgba(127,127,127,.25))}.ez .ezscr{position:relative;aspect-ratio:5/3;border-radius:10px;overflow:hidden;background:#1b1d24 center/cover;border:6px solid #0b0c0e;color:#f4f1ea}.ez .ezscr::after{content:\"\";position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 35%,rgba(0,0,0,.55))}.ez .eztb{position:absolute;left:8px;right:8px;top:6px;display:flex;justify-content:space-between;font-size:11px;z-index:2}.ez .ezbtns{position:absolute;left:6px;right:6px;top:24px;bottom:18px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px 8px;z-index:2}.ez .ezpb{width:50px;text-align:center;font-size:9px}.ez .ezpb i{display:grid;place-items:center;width:32px;height:32px;margin:0 auto 2px;border-radius:16px;border:1.5px solid rgba(255,255,255,.75);background:rgba(0,0,0,.3)}.ez .ezpb.lit i{border-color:#f2b866;box-shadow:0 0 10px -2px rgba(242,184,102,.9)}.ez .ezpb svg{width:16px;height:16px}.ez .ezwarn{margin-top:10px;font-size:12.5px;color:#ffcc80}.ez .eznav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}.ez .ezchk{list-style:none;margin:0;padding:0}.ez .ezchk li{display:flex;gap:10px;align-items:flex-start;background:var(--surface2,rgba(127,127,127,.08));border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:13.5px}.ez .ezchk li i{width:20px;height:20px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:12px;background:#44c27a;color:#04131b;flex:none}.ez .ezchk li.w i{background:#ffb74d}.ez .ezview{display:flex;gap:6px;margin:0 0 10px}.ez .ezview button{font:inherit;font-size:12.5px;border-radius:999px;padding:5px 12px;border:1px solid var(--divider,rgba(127,127,127,.3));background:transparent;color:var(--text2);cursor:pointer}.ez .ezview button[aria-pressed=\"true\"]{border-color:var(--ez-acc);color:var(--text);background:rgba(38,169,224,.12)}";
+const EZ_STEPS = ["Style", "Rooms", "Whole house", "Look", "Panel behaviour"];
+const EZ_STEP_ICONS = ["palette", "door", "home", "brush", "sliders"];
 const EZ_ICONS = {
   lights: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z",
   climate: "M10 4a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0zM12 9v6.5",
@@ -10433,7 +10462,23 @@ const EZ_ICONS = {
   scenes: "M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z",
   presence: "M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 21v-2a6 6 0 0 1 12 0v2",
   security: "M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6zM9 12l2 2 4-4",
-  cameras: "M3 8h4l1.5-2h7L17 8h4v11H3zM12 9a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z"
+  cameras: "M3 8h4l1.5-2h7L17 8h4v11H3zM12 9a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
+  palette: "M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.1 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.9-4-8.8-9-8.8zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01",
+  door: "M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16M14 12h.01",
+  home: "M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z",
+  brush: "M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2zM4 20c1.5 0 3-.5 3-2",
+  sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
+  photo: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9a1 1 0 1 0 0 .01",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  circle: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z",
+  sun: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  clock: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2",
+  lamp: "M9 3h6l3 8H6zM12 11v7M8 21h8",
+  power: "M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0",
+  gear: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+  bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+  cloud: "M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"
 };
 const ezSvg = (k, s) => /* @__PURE__ */ a.jsx("svg", { viewBox: "0 0 24 24", width: s || 18, height: s || 18, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", children: /* @__PURE__ */ a.jsx("path", { d: EZ_ICONS[k] || EZ_ICONS.scenes }) });
 // h(tag, props, ...children) for this file; arrays of children need a key on each item
@@ -10450,6 +10495,8 @@ const EZ_CATS = [
   { key: "scenes", title: "Scenes", hint: "Up to 4 quick buttons", add: "scenes", icon: "scenes" },
   { key: "presence", title: "Presence", hint: "Motion sensors", add: "sensor", icon: "presence" }
 ];
+// a settings card: icon, title, then its rows (switches, lists, drop-downs)
+const ezCard = (icon, title, kids) => /* @__PURE__ */ a.jsxs("div", { className: "arcard", children: [/* @__PURE__ */ a.jsxs("div", { className: "arcard-h", children: [ezSvg(icon, 17), title] }), ...[].concat(kids).filter((k) => k !== !1 && k != null)] });
 const ezCat = (k) => (k === "watch" ? RS_WATCH : EL_ROOM_CATS.filter((c) => c.key === k)[0]);
 const ezIsTv = (h, id) => {
   const s = (h && h.states && h.states[id]) || {};
@@ -10501,6 +10548,18 @@ function EzPicker({ hass: h, cat: c, room: x, rooms, self, fname, ids, onAdd, on
 function EasySetup({ hass: h, device: t, onChange: r, style, rooms, start, save, setRoom, fname, ids, styleEl, houseEl, lookEl, step, setStep }) {
   const [sel, setSel] = M.useState(0), [pk, setPk] = M.useState(null), [msg, setMsg] = M.useState("");
   const [ren, setRen] = M.useState(null); // the device whose panel name is being typed
+  const [icoOpen, setIcoOpen] = M.useState(!1), [phOpen, setPhOpen] = M.useState(!1);
+  // the save bar follows the editor's save state (set by the header)
+  const [, tickSv] = M.useState(0);
+  M.useEffect(() => {
+    let last = "";
+    const id = setInterval(() => {
+      const S = window.__arnSave || {};
+      const now = (S.dirty ? 1 : 0) + "" + (S.saving ? 1 : 0);
+      if (now !== last) ((last = now), tickSv((n) => n + 1));
+    }, 400);
+    return () => clearInterval(id);
+  }, []);
   const rs = style === "residence";
   // Panel names: what the panel calls a device, instead of its Home Assistant name (device.elegant.names)
   const names = (t.elegant && t.elegant.names) || {};
@@ -10583,41 +10642,41 @@ function EasySetup({ hass: h, device: t, onChange: r, style, rooms, start, save,
     save({ rooms: next });
     setMsg(added || filled ? "Done: " + added + " new room" + (added === 1 ? "" : "s") + (filled ? ", " + filled + " filled in" : "") + ". Check each room, then Save & Push." : "Nothing new: every device with an area is already in a room.");
   };
-  const steps = ez("div", { className: "ezsteps" }, EZ_STEPS.map((s, i) => ez("button", { key: s, type: "button", className: "ezstep" + (i === step ? " on" : i < step ? " done" : ""), onClick: () => setStep(i) }, ez("b", null, i < step ? "✓" : String(i + 1)), s)));
-  const nav = ez("div", { className: "eznav" }, step > 0 ? ez("button", { className: "btn ghost", onClick: () => setStep(step - 1) }, "‹ Back") : ez("span", null), step < 4 && ez("button", { className: "btn primary", onClick: () => setStep(step + 1) }, "Next: " + EZ_STEPS[step + 1] + " ›"));
+  const steps = ez("div", { className: "ezsecs" }, EZ_STEPS.map((s, i) => ez("button", { key: s, type: "button", className: "ezsec" + (i === step ? " on" : ""), onClick: () => setStep(i) }, ezSvg(EZ_STEP_ICONS[i], 16), s)));
+  // Save and push: always in view, with anything that needs a look
+  const SVb = window.__arnSave || {};
+  const allIds = [];
+  rooms.forEach((y) => EZ_CATS.forEach((c) => elList(y[c.key]).forEach((id) => allIds.push(id))));
+  const twiceN = allIds.filter((v, i) => allIds.indexOf(v) !== i).length, goneN = allIds.filter(na).length;
+  const warn = [twiceN && twiceN + (twiceN === 1 ? " device is" : " devices are") + " in two rooms", goneN && goneN + " not found in Home Assistant"].filter(Boolean);
+  const nav = ez("div", { className: "ezbar" + (SVb.dirty ? " dirty" : "") }, ez("i", { className: "ezbdot" }), ez("span", null, SVb.saving ? "Saving…" : SVb.dirty ? "Changes not on the panel yet" : "Everything is on the panel"), warn.length > 0 && ez("small", { className: "ezbw", title: warn.join("; ") }, warn.join(" · ")), ez("button", { className: "btn " + (SVb.dirty ? "primary" : "ghost"), disabled: !SVb.dirty || !!SVb.saving || !SVb.save, onClick: () => SVb.save && SVb.save() }, SVb.saving ? "Saving…" : "Save and push"));
   let body = null;
   if (step === 0) body = styleEl;
   else if (step === 2) body = houseEl;
   else if (step === 3) body = rs ? lookEl : ez("div", { className: "hint" }, "This style has no extra look settings: its colours and layout are built in. The Residence style has backgrounds, button looks, Lights page layouts and clock screens.");
   else if (step === 4) {
-    const SV = window.__arnSave || {};
-    const all = [];
-    rooms.forEach((y) => EZ_CATS.forEach((c) => elList(y[c.key]).forEach((id) => all.push([id, y.name]))));
-    const twice = all.filter((v, i) => all.findIndex((w) => w[0] === v[0]) !== i);
-    const gone = all.filter((v) => na(v[0]));
-    const n = (k) => rooms.reduce((s, y) => s + elList(y[k]).length, 0);
-    body = ez("div", null,
-      ez("ul", { className: "ezchk" },
-        ez("li", null, ez("i", null, rooms.length ? "✓" : "!"), rooms.length + " room" + (rooms.length === 1 ? "" : "s") + (rooms.length ? ": " + rooms.map((y) => y.name || "Untitled").join(", ") : " — add one in Rooms")),
-        ez("li", null, ez("i", null, "✓"), n("lights") + " lights, " + n("climate") + " aircons, " + n("music") + " speakers, " + n("shades") + " shades, " + n("scenes") + " scenes"),
-        rooms.filter((y) => !elList(y.lights).length).map((y, i) => ez("li", { key: "nl" + i, className: "w" }, ez("i", null, "!"), (y.name || "A room") + " has no lights (fine if it doesn't need any)")),
-        twice.length ? ez("li", { className: "w" }, ez("i", null, "!"), "In two rooms: " + twice.map((v) => fname(v[0])).join(", ")) : ez("li", null, ez("i", null, "✓"), "No device is in two rooms"),
-        gone.length ? ez("li", { className: "w" }, ez("i", null, "!"), "Not found or unavailable in Home Assistant: " + gone.map((v) => fname(v[0])).join(", ")) : ez("li", null, ez("i", null, "✓"), "Every device is there in Home Assistant")),
-      ez("button", { className: "btn primary", disabled: !SV.dirty || !!SV.saving || !SV.save, onClick: () => SV.save && SV.save() }, SV.saving ? "Saving…" : SV.dirty ? "Save & Push to the panel" : "Saved — nothing to push"));
+    const rsSave = (m) => {
+      const next = { ...rc, ...m };
+      Object.keys(next).forEach((k) => next[k] === void 0 && delete next[k]);
+      delete next.base;
+      r({ residence: next });
+    };
+    body = rs ? a.jsx(ResidenceMore, { hass: h, rc, save: rsSave, rooms, fname, part: "panel" }) : ez("div", { className: "hint" }, "This style's panel behaviour is built in. The Residence style has Room Off, the settings button, the calendar and the small-panel options here.");
   } else {
     // Rooms
     const list = ez("div", { className: "ezbox" },
-      ez("div", { className: "ezh" }, "Rooms"),
-      hasAreas && ez("div", { className: "ezimp" }, ez("b", null, "Start from your Home Assistant areas"), ez("small", null, "Makes a room for each area with its lights, aircon, speakers, blinds and scenes in it. Devices already in a room stay where they are."), ez("div", { style: { marginTop: 8 } }, ez("button", { className: "btn primary", onClick: doImport }, "Import areas")), msg && ez("div", { style: { marginTop: 6 } }, msg)),
+      hasAreas && !rooms.length && ez("div", { className: "ezimp" }, ez("b", null, "Start from your Home Assistant areas"), ez("small", null, "Makes a room for each area with its lights, aircon, speakers, blinds and scenes in it. Devices already in a room stay where they are."), ez("div", { style: { marginTop: 8 } }, ez("button", { className: "btn primary", onClick: doImport }, "Import areas")), msg && ez("div", { style: { marginTop: 6 } }, msg)),
       rooms.map((y, i) => ez("button", { key: i, type: "button", className: "ezroom" + (i === cur ? " on" : ""), onClick: () => setSel(i) }, ez("span", { className: "ezri" }, elIcon(y.icon, 19)), ez("span", { style: { minWidth: 0 } }, ez("b", null, y.name || "Untitled room"), ez("small", null, summary(y)), start === i && ez("span", { className: "ezst" }, "Starts here")))),
-      ez("button", { className: "btn ghost", style: { width: "100%" }, onClick: () => (save({ rooms: rooms.concat([{ name: "", icon: "star" }]) }), setSel(rooms.length)) }, "+ Add a room"));
+      ez("button", { className: "btn ghost", style: { width: "100%" }, onClick: () => (save({ rooms: rooms.concat([{ name: "", icon: "star" }]) }), setSel(rooms.length)) }, "+ Add room"),
+      hasAreas && rooms.length > 0 && ez("button", { className: "btn ghost", style: { width: "100%", marginTop: 6, fontSize: 12.5 }, title: "Makes a room for each new Home Assistant area. Devices already in a room stay where they are.", onClick: doImport }, "Import new areas"),
+      rooms.length > 0 && msg && ez("div", { className: "hint", style: { marginTop: 6 } }, msg));
     let mid = ez("div", { className: "ezbox" }, ez("div", { className: "hint" }, "No rooms yet. Import them from your Home Assistant areas, or add one."));
     let pv = null;
     if (x) {
-      const card = (c) => {
+      const card = (c, extra) => {
         const v = elList(x[c.key]);
         const full = c.key === "scenes" ? v.length >= 4 : c.key === "presence" ? v.length >= 3 : !1;
-        return ez("div", { key: c.key, className: "ezcat" + (v.length ? "" : " empty") },
+        return ez("div", { key: c.key, className: "ezcat" + (v.length ? "" : " empty") + (c.key === "lights" ? " wide" : "") },
           ez("div", { className: "ezch" }, ez("span", { className: "ezci" }, ezSvg(c.icon)), ez("span", null, ez("b", null, c.title), ez("small", null, c.hint)), v.length > 0 && ez("span", { className: "ezn" }, String(v.length))),
           v.map((id, n) => ez("div", { key: id, className: "ezchip", title: id },
             ez("i", { className: "ezdot" + (na(id) ? " na" : on(id) ? " on" : "") }),
@@ -10640,20 +10699,23 @@ function EasySetup({ hass: h, device: t, onChange: r, style, rooms, start, save,
               set(c.key, w);
             } }, "↑"),
             ez("button", { className: "ezx", title: "Remove", onClick: () => set(c.key, v.filter((y) => y !== id)) }, "×"))),
-          ez("button", { className: "ezplus", disabled: full, onClick: () => setPk(c.key) }, full ? "Full" : "+ Add " + c.add));
+          ez("button", { className: "ezplus", disabled: full, onClick: () => setPk(c.key) }, full ? "Full" : "+ Add " + c.add), extra);
       };
-      mid = ez("div", { className: "ezbox" },
-        ez("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 12 } },
-          ez("input", { className: "inp", style: { flex: "1 1 200px", fontSize: 16, fontWeight: 600 }, value: x.name || "", placeholder: "Room name, e.g. Living Room", onChange: (m) => setRoom(cur, { name: m.target.value }) }),
-          ez("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" } }, Object.keys(EL_ICONS).map((k) => ez("button", { key: k, className: "btn ghost", title: k, style: { padding: 6, borderColor: x.icon === k ? "#f2b866" : void 0, color: x.icon === k ? "#f2b866" : void 0 }, onClick: () => setRoom(cur, { icon: k }) }, elIcon(k, 18))))),
-        ez("div", { className: "ezh" }, "What's in the " + (x.name || "room") + "? Tap + to add"),
-        ez("div", { className: "ezcats" }, cats.map(card)),
-        rs && ez("div", { className: "ezcat", style: { marginTop: 12 } },
-          ez("div", { className: "ezch" }, ez("span", { className: "ezci" }, ezSvg("watch")), ez("span", null, ez("b", null, "What to watch in the " + (x.name || "room").toLowerCase()), ez("small", null, "The tiles this room's panel shows when you tap Watch")), elList(x.rsWatch).length > 0 && ez("span", { className: "ezn" }, String(elList(x.rsWatch).length))),
-          a.jsx(RsWatchEditor, { hass: h, device: t, onChange: r, fname, roomIndex: cur })),
-        rs && ez("details", { style: { marginTop: 12 } }, ez("summary", { style: { cursor: "pointer", fontWeight: 600 } }, "Room photo: " + (x.rsImage ? "its own photo" : "same as the house")), ez("div", { style: { marginTop: 8 } }, a.jsx(RsPhotoPick, { hass: h, value: x.rsImage, allowHouse: !0, onChange: (v) => setRoom(cur, { rsImage: v }) }))),
+      const watchCat = cats.filter((c) => c.key === "watch")[0];
+      const nSrc = Array.isArray(x.rsWatch) ? x.rsWatch.length : 0;
+      mid = ez("div", { className: "ezroomcol" },
+        ez("div", { className: "arcard" },
+          ez("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+            ez("input", { className: "inp", style: { flex: "1 1 200px", fontSize: 16, fontWeight: 600 }, value: x.name || "", placeholder: "Room name, e.g. Living Room", "aria-label": "Room name", onChange: (m) => setRoom(cur, { name: m.target.value }) }),
+            ez("button", { className: "btn ghost", "aria-pressed": icoOpen ? "true" : "false", onClick: () => setIcoOpen(!icoOpen) }, elIcon(x.icon, 16), " Icon"),
+            rs && ez("button", { className: "btn ghost", "aria-pressed": phOpen ? "true" : "false", onClick: () => setPhOpen(!phOpen) }, ezSvg("photo", 16), x.rsImage ? " Photo: its own" : " Photo")),
+          icoOpen && ez("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", marginTop: 10 } }, Object.keys(EL_ICONS).map((k) => ez("button", { key: k, className: "btn ghost", title: k, style: { padding: 6, borderColor: x.icon === k ? "#f2b866" : void 0, color: x.icon === k ? "#f2b866" : void 0 }, onClick: () => (setRoom(cur, { icon: k }), setIcoOpen(!1)) }, elIcon(k, 18)))),
+          rs && phOpen && ez("div", { style: { marginTop: 10 } }, a.jsx(RsPhotoPick, { hass: h, value: x.rsImage, allowHouse: !0, onChange: (v) => setRoom(cur, { rsImage: v }) })),
+          a.jsx(et, { title: "The panel starts in this room", sub: "", on: start === cur, onChange: (m) => save({ start: m ? cur : cur === start ? 0 : start }) })),
+        ez("div", { className: "ezcats" }, cats.filter((c) => c.key !== "watch").map((c) => card(c))),
+        rs && watchCat && ez("div", { className: "ezwatch" }, card({ ...watchCat, title: "Watch", hint: elList(x.watch).length + (elList(x.watch).length === 1 ? " TV" : " TVs") + " · " + nSrc + (nSrc === 1 ? " special source" : " special sources") },
+          [ez("div", { key: "sl", className: "ezsl" }, "Special sources: tiles on the panel’s Watch page"), a.jsx(RsWatchEditor, { key: "we", hass: h, device: t, onChange: r, fname, roomIndex: cur })])),
         ez("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 } },
-          ez("button", { className: "btn " + (start === cur ? "primary" : "ghost"), onClick: () => save({ start: cur }) }, start === cur ? "The panel starts in this room" : "Start the panel in this room"),
           ez("button", { className: "btn ghost", disabled: cur === 0, onClick: () => {
             const v = rooms.slice();
             v.splice(cur - 1, 0, v.splice(cur, 1)[0]);
@@ -10672,18 +10734,6 @@ function EasySetup({ hass: h, device: t, onChange: r, style, rooms, start, save,
             save({ rooms: v, start: start > cur ? start - 1 : Math.min(start, Math.max(0, v.length - 1)) });
             setSel(Math.max(0, cur - 1));
           } }, "Delete room")));
-      // what the panel will show for this room
-      const any = (k) => elList(x[k]).some(on);
-      const b = (k, l, lit) => ez("div", { key: l, className: "ezpb" + (lit ? " lit" : "") }, ez("i", null, ezSvg(k, 16)), l);
-      const el_ = t.elegant || {};
-      const pb = [elList(x.lights).length && b("lights", "Lights", any("lights")), elList(x.climate).length && b("climate", "Comfort", any("climate")), (elList(x.music).length || (t.musicAssistant && t.musicAssistant.url)) && b("music", "Listen", any("music")), rs && elList(x.watch).length && b("watch", "Watch", any("watch")), elList(x.shades).length && b("shades", "Shades"), elList(el_.security).length && b("security", "Security"), (elList(el_.cameras).length || (el_.rtsp || []).length) && b("cameras", "Cameras"), elList(x.scenes).length && b("scenes", "Scenes")].filter(Boolean);
-      const miss = [];
-      if (!elList(x.lights).length) miss.push("no lights yet");
-      if (rs && !elList(x.music).length && !elList(x.watch).length && !(t.musicAssistant && t.musicAssistant.url)) miss.push("no speaker or TV, so no Listen / Watch buttons");
-      pv = ez("div", { className: "ezbox ezpv" }, ez("div", { className: "ezh" }, "On the panel"),
-        ez("div", { className: "ezscr", style: rs ? { backgroundImage: "url(" + rsSrc(x.rsImage || rc.houseImage || "preset:villa") + ")" } : {} }, ez("div", { className: "eztb" }, ez("span", null, (x.name || "Room") + " ▾"), ez("span", null, "20:15")), ez("div", { className: "ezbtns" }, pb.length ? pb : ez("span", { style: { fontSize: 11, opacity: .8 } }, "No buttons yet"))),
-        ez("div", { className: "hint", style: { marginTop: 8 } }, pb.length + " button" + (pb.length === 1 ? "" : "s") + " · " + elList(x.lights).length + " light" + (elList(x.lights).length === 1 ? "" : "s")),
-        miss.length > 0 && ez("div", { className: "ezwarn" }, (x.name || "This room") + ": " + miss.join("; ") + "."));
     }
     body = ez("div", { className: "ezgrid" }, ez("div", { className: "ezleft" }, list, pv), mid);
   }
@@ -10835,12 +10885,7 @@ function ElegantCard({ hass: h, device: t, onChange: r }) {
       "Dashboard style"
     ] }),
     /* @__PURE__ */ a.jsx("div", { className: "sub", children: "Classic shows the pages you design here (swipe between them). Elegant, Aurora, Nordic, Studio, Tiles and Residence are home screens with rooms and category buttons: the same setup below, each with its own look. Your Classic pages are kept as they are." }),
-    view === "easy" && style !== "classic" && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { margin: "2px 0 8px" }, children: "Set up in steps: the style, then each room, the whole house, the look, then check and push." }),
-    style !== "classic" && /* @__PURE__ */ a.jsx("div", { className: "ez", children: /* @__PURE__ */ a.jsxs("div", { className: "ezview", children: [
-      /* @__PURE__ */ a.jsx("button", { type: "button", "aria-pressed": view === "easy" ? "true" : "false", onClick: () => setView("easy"), children: "Easy setup (room by room)" }),
-      /* @__PURE__ */ a.jsx("button", { type: "button", "aria-pressed": view === "all" ? "true" : "false", onClick: () => setView("all"), children: "All settings (one page)" })
-    ] }) }),
-    (style === "classic" || view === "all") && /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, margin: "10px 0" }, children: [
+    style === "classic" && /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, margin: "10px 0" }, children: [
       optBtn("classic", "Classic", "Tile pages, swipe"),
       optBtn("elegant", "Elegant", "Warm glass, dock at the bottom"),
       optBtn("aurora", "Aurora", "Night blue, menu down the side"),
@@ -10850,7 +10895,7 @@ function ElegantCard({ hass: h, device: t, onChange: r }) {
       optBtn("residence", "Residence", "Photo background, icon buttons"),
       optBtn("residence2", "Residence 2", "NSPanel Pro & S57 only: one big 3D icon, swipe")
     ] }),
-    style !== "classic" && view === "easy" && /* @__PURE__ */ a.jsx(EasySetup, { hass: h, device: t, onChange: r, style: style, rooms: rooms, start: start, save: save, setRoom: setRoom, fname: fname, ids: ids, step: ezStep, setStep: setEzStep,
+    style !== "classic" && /* @__PURE__ */ a.jsx(EasySetup, { hass: h, device: t, onChange: r, style: style, rooms: rooms, start: start, save: save, setRoom: setRoom, fname: fname, ids: ids, step: ezStep, setStep: setEzStep,
       styleEl: /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, margin: "10px 0" }, children: [
       optBtn("classic", "Classic", "Tile pages, swipe"),
       optBtn("elegant", "Elegant", "Warm glass, dock at the bottom"),
@@ -10862,57 +10907,70 @@ function ElegantCard({ hass: h, device: t, onChange: r }) {
       optBtn("residence2", "Residence 2", "NSPanel Pro & S57 only: one big 3D icon, swipe")
     ] }),
       houseEl: /* @__PURE__ */ a.jsxs("div", { children: [
-      /* @__PURE__ */ a.jsx(et, { title: "Whole House", sub: "Adds a room card listing every light in the house, labelled with its room.", on: cfg.wholeHouse !== !1, onChange: (m) => save({ wholeHouse: m }) }),
-      style !== "residence" && /* @__PURE__ */ a.jsx(X, { label: "Light icon", hint: "How each light card shows its light. Both glow with the brightness.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: ["bulb", "edison", "downlight"].includes(cfg.lightIcon) ? cfg.lightIcon : "lamp", onChange: (m) => save({ lightIcon: m.target.value === "lamp" ? void 0 : m.target.value }), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "lamp", children: "Pendant lamp" }),
-        /* @__PURE__ */ a.jsx("option", { value: "edison", children: "Filament bulb" }),
-        /* @__PURE__ */ a.jsx("option", { value: "downlight", children: "Downlight" }),
-        /* @__PURE__ */ a.jsx("option", { value: "bulb", children: "Bulb" })
-      ] }) }),
-      /* @__PURE__ */ a.jsx(X, { label: "Tap to select", hint: "Full: the first tap highlights a card (the knob then controls it), a second tap switches it. Dimmable only: on/off lights and switches switch on the first tap; only dimmable ones highlight. Off: no highlight, every tap switches straight away.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: cfg.selectMode === "off" || cfg.selectMode === "dimmable" ? cfg.selectMode : "full", onChange: (m) => save({ selectMode: m.target.value === "full" ? void 0 : m.target.value }), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "full", children: "Full highlight (as now)" }),
-        /* @__PURE__ */ a.jsx("option", { value: "dimmable", children: "Dimmable lights only" }),
-        /* @__PURE__ */ a.jsx("option", { value: "off", children: "Off: tap switches at once" })
-      ] }) }),
-      /* @__PURE__ */ a.jsx(X, { label: "Knob dimming step", hint: "How much one click of the knob dims or brightens a light. Smaller is finer.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: String([2.5, 7.5, 10].includes(Number(cfg.knobDim)) ? Number(cfg.knobDim) : 5), onChange: (m) => save({ knobDim: m.target.value === "5" ? void 0 : Number(m.target.value) }), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "2.5", children: "2.5% per click" }),
-        /* @__PURE__ */ a.jsx("option", { value: "5", children: "5% per click (default)" }),
-        /* @__PURE__ */ a.jsx("option", { value: "7.5", children: "7.5% per click" }),
-        /* @__PURE__ */ a.jsx("option", { value: "10", children: "10% per click" })
-      ] }) }),
-      /* @__PURE__ */ a.jsx(et, { title: "Intercom", sub: "A phone button next to the clock to call other panels (live voice). This panel can be called too.", on: !cfg.intercomOff, onChange: (m) => save({ intercomOff: m ? void 0 : !0 }) }),
-      !cfg.intercomOff && /* @__PURE__ */ a.jsx(et, { title: "Answer calls automatically", sub: "Intercom style: an incoming call connects by itself after one ring, no need to tap Answer.", on: !!cfg.autoAnswer, onChange: (m) => save({ autoAnswer: m || void 0 }) }),
-      /* @__PURE__ */ a.jsx(et, { title: "Curtains & shades as switches", sub: "An open / close switch instead of a slider. Curtains that can only open or close are always a switch.", on: !!cfg.coverSwitch, onChange: (m) => save({ coverSwitch: m || void 0 }) }),
-      !cfg.coverSwitch && /* @__PURE__ */ a.jsx(X, { label: "Knob curtain step", hint: "How far one click of the knob moves a curtain. Every click moves exactly this much, even on a fast turn.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: String([2, 3, 4].includes(Number(cfg.knobShade)) ? Number(cfg.knobShade) : 5), onChange: (m) => save({ knobShade: m.target.value === "5" ? void 0 : Number(m.target.value) }), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "2", children: "2% per click" }),
-        /* @__PURE__ */ a.jsx("option", { value: "3", children: "3% per click" }),
-        /* @__PURE__ */ a.jsx("option", { value: "4", children: "4% per click" }),
-        /* @__PURE__ */ a.jsx("option", { value: "5", children: "5% per click (default)" })
-      ] }) }),
-      /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Whole house (same in every room)" }),
-      EL_HOUSE_CATS.filter((c) => c.key !== "utilities").map((c) => field(c, elList(cfg[c.key]), (v) => save({ [c.key]: v.length ? (c.max === 1 ? v[0] : v) : void 0 }), -1)),
-      /* @__PURE__ */ a.jsx(et, { title: "Utilities section", sub: "Adds a Utilities page to the panel for pumps, irrigation, geyser and the like.", on: !!cfg.utilitiesOn, onChange: (m) => save({ utilitiesOn: m || void 0 }) }),
-      !!cfg.utilitiesOn && utilSections(),
-      !!cfg.utilitiesOn && /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Solar (a Solar tab in Utilities with the live power flow)" }),
-      !!cfg.utilitiesOn && EL_SOLAR.map((c) => field(c, cfg.solar && cfg.solar[c.key] ? [cfg.solar[c.key]] : [], (v) => {
-        const so = Object.assign({}, cfg.solar || {});
-        if (v.length) so[c.key] = v[0];
-        else delete so[c.key];
-        save({ solar: Object.keys(so).length ? so : void 0 });
-      }, -1)),
-      !!cfg.utilitiesOn && !!(cfg.solar && cfg.solar.grid) && /* @__PURE__ */ a.jsx(et, { title: "Grid shows the wrong way round", sub: "Tick if your inverter reports selling as + and buying as −.", on: !!cfg.solar.invertGrid, onChange: (m) => save({ solar: Object.assign({}, cfg.solar, { invertGrid: m || void 0 }) }) }),
-      !!cfg.utilitiesOn && !!(cfg.solar && cfg.solar.battery) && /* @__PURE__ */ a.jsx(et, { title: "Battery shows the wrong way round", sub: "Tick if your inverter reports charging as + and discharging as −.", on: !!cfg.solar.invertBattery, onChange: (m) => save({ solar: Object.assign({}, cfg.solar, { invertBattery: m || void 0 }) }) }),
-      /* @__PURE__ */ a.jsx(ElRtsp, { list: Array.isArray(cfg.rtsp) ? cfg.rtsp : [], entityCams: elList(cfg.cameras).length, onChange: (v) => save({ rtsp: v.length ? v : void 0 }) }),
-      /* @__PURE__ */ a.jsx(et, { title: "All cameras live at once (old way)", sub: "Off (recommended): the Cameras page shows pictures and only the camera you tap plays live, so 8 cameras are no load on the panel. On: up to 4 cameras, all playing live at the same time.", on: !!cfg.camLiveGrid, onChange: (m) => save({ camLiveGrid: m ? !0 : void 0 }) }),
-      /* @__PURE__ */ a.jsx(X, { label: "Weather", hint: "Leave on automatic to use the first weather entity.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: cfg.weather ?? "", onChange: (m) => save({ weather: m.target.value || void 0 }), children: [
-        /* @__PURE__ */ a.jsx("option", { value: "", children: "Automatic" }),
-        ids(["weather"]).map((id) => /* @__PURE__ */ a.jsx("option", { value: id, children: fname(id) }, id))
-      ] }) }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 8 }, children: "Music: with Music Assistant set up below, the Music page shows its speakers, playlists and radio in every room. Save & push to send it to the panel." })
+        ezCard("lights", "Lights", [
+        /* @__PURE__ */ a.jsx(et, { title: "Whole House", sub: "Adds a room card listing every light in the house, labelled with its room.", on: cfg.wholeHouse !== !1, onChange: (m) => save({ wholeHouse: m }) }),
+        style !== "residence" && /* @__PURE__ */ a.jsx(X, { label: "Light icon", hint: "How each light card shows its light. Both glow with the brightness.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: ["bulb", "edison", "downlight"].includes(cfg.lightIcon) ? cfg.lightIcon : "lamp", onChange: (m) => save({ lightIcon: m.target.value === "lamp" ? void 0 : m.target.value }), children: [
+          /* @__PURE__ */ a.jsx("option", { value: "lamp", children: "Pendant lamp" }),
+          /* @__PURE__ */ a.jsx("option", { value: "edison", children: "Filament bulb" }),
+          /* @__PURE__ */ a.jsx("option", { value: "downlight", children: "Downlight" }),
+          /* @__PURE__ */ a.jsx("option", { value: "bulb", children: "Bulb" })
+        ] }) }),
+        /* @__PURE__ */ a.jsx(X, { label: "Tap to select", hint: "Full: the first tap highlights a card (the knob then controls it), a second tap switches it. Dimmable only: on/off lights and switches switch on the first tap; only dimmable ones highlight. Off: no highlight, every tap switches straight away.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: cfg.selectMode === "off" || cfg.selectMode === "dimmable" ? cfg.selectMode : "full", onChange: (m) => save({ selectMode: m.target.value === "full" ? void 0 : m.target.value }), children: [
+          /* @__PURE__ */ a.jsx("option", { value: "full", children: "Full highlight (as now)" }),
+          /* @__PURE__ */ a.jsx("option", { value: "dimmable", children: "Dimmable lights only" }),
+          /* @__PURE__ */ a.jsx("option", { value: "off", children: "Off: tap switches at once" })
+        ] }) }),
+        /* @__PURE__ */ a.jsx(X, { label: "Knob dimming step", hint: "How much one click of the knob dims or brightens a light. Smaller is finer.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: String([2.5, 7.5, 10].includes(Number(cfg.knobDim)) ? Number(cfg.knobDim) : 5), onChange: (m) => save({ knobDim: m.target.value === "5" ? void 0 : Number(m.target.value) }), children: [
+          /* @__PURE__ */ a.jsx("option", { value: "2.5", children: "2.5% per click" }),
+          /* @__PURE__ */ a.jsx("option", { value: "5", children: "5% per click (default)" }),
+          /* @__PURE__ */ a.jsx("option", { value: "7.5", children: "7.5% per click" }),
+          /* @__PURE__ */ a.jsx("option", { value: "10", children: "10% per click" })
+        ] }) })
+        ]),
+        ezCard("phone", "Intercom", [
+        /* @__PURE__ */ a.jsx(et, { title: "Intercom", sub: "A phone button next to the clock to call other panels (live voice). This panel can be called too.", on: !cfg.intercomOff, onChange: (m) => save({ intercomOff: m ? void 0 : !0 }) }),
+        !cfg.intercomOff && /* @__PURE__ */ a.jsx(et, { title: "Answer calls automatically", sub: "Intercom style: an incoming call connects by itself after one ring, no need to tap Answer.", on: !!cfg.autoAnswer, onChange: (m) => save({ autoAnswer: m || void 0 }) })
+        ]),
+        ezCard("shades", "Shades", [
+        /* @__PURE__ */ a.jsx(et, { title: "Curtains & shades as switches", sub: "An open / close switch instead of a slider. Curtains that can only open or close are always a switch.", on: !!cfg.coverSwitch, onChange: (m) => save({ coverSwitch: m || void 0 }) }),
+        !cfg.coverSwitch && /* @__PURE__ */ a.jsx(X, { label: "Knob curtain step", hint: "How far one click of the knob moves a curtain. Every click moves exactly this much, even on a fast turn.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: String([2, 3, 4].includes(Number(cfg.knobShade)) ? Number(cfg.knobShade) : 5), onChange: (m) => save({ knobShade: m.target.value === "5" ? void 0 : Number(m.target.value) }), children: [
+          /* @__PURE__ */ a.jsx("option", { value: "2", children: "2% per click" }),
+          /* @__PURE__ */ a.jsx("option", { value: "3", children: "3% per click" }),
+          /* @__PURE__ */ a.jsx("option", { value: "4", children: "4% per click" }),
+          /* @__PURE__ */ a.jsx("option", { value: "5", children: "5% per click (default)" })
+        ] }) })
+        ]),
+        ezCard("security", "Whole house devices (same in every room)", [
+        EL_HOUSE_CATS.filter((c) => c.key !== "utilities").map((c) => field(c, elList(cfg[c.key]), (v) => save({ [c.key]: v.length ? (c.max === 1 ? v[0] : v) : void 0 }), -1))
+        ]),
+        ezCard("bolt", "Utilities", [
+        /* @__PURE__ */ a.jsx(et, { title: "Utilities section", sub: "Adds a Utilities page to the panel for pumps, irrigation, geyser and the like.", on: !!cfg.utilitiesOn, onChange: (m) => save({ utilitiesOn: m || void 0 }) }),
+        !!cfg.utilitiesOn && utilSections(),
+        !!cfg.utilitiesOn && /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Solar (a Solar tab in Utilities with the live power flow)" }),
+        !!cfg.utilitiesOn && EL_SOLAR.map((c) => field(c, cfg.solar && cfg.solar[c.key] ? [cfg.solar[c.key]] : [], (v) => {
+          const so = Object.assign({}, cfg.solar || {});
+          if (v.length) so[c.key] = v[0];
+          else delete so[c.key];
+          save({ solar: Object.keys(so).length ? so : void 0 });
+        }, -1)),
+        !!cfg.utilitiesOn && !!(cfg.solar && cfg.solar.grid) && /* @__PURE__ */ a.jsx(et, { title: "Grid shows the wrong way round", sub: "Tick if your inverter reports selling as + and buying as −.", on: !!cfg.solar.invertGrid, onChange: (m) => save({ solar: Object.assign({}, cfg.solar, { invertGrid: m || void 0 }) }) }),
+        !!cfg.utilitiesOn && !!(cfg.solar && cfg.solar.battery) && /* @__PURE__ */ a.jsx(et, { title: "Battery shows the wrong way round", sub: "Tick if your inverter reports charging as + and discharging as −.", on: !!cfg.solar.invertBattery, onChange: (m) => save({ solar: Object.assign({}, cfg.solar, { invertBattery: m || void 0 }) }) })
+        ]),
+        ezCard("cameras", "Cameras", [
+        /* @__PURE__ */ a.jsx(ElRtsp, { list: Array.isArray(cfg.rtsp) ? cfg.rtsp : [], entityCams: elList(cfg.cameras).length, onChange: (v) => save({ rtsp: v.length ? v : void 0 }) }),
+        /* @__PURE__ */ a.jsx(et, { title: "All cameras live at once (old way)", sub: "Off (recommended): the Cameras page shows pictures and only the camera you tap plays live, so 8 cameras are no load on the panel. On: up to 4 cameras, all playing live at the same time.", on: !!cfg.camLiveGrid, onChange: (m) => save({ camLiveGrid: m ? !0 : void 0 }) })
+        ]),
+        ezCard("cloud", "Weather", [
+        /* @__PURE__ */ a.jsx(X, { label: "Weather", hint: "Leave on automatic to use the first weather entity.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: cfg.weather ?? "", onChange: (m) => save({ weather: m.target.value || void 0 }), children: [
+          /* @__PURE__ */ a.jsx("option", { value: "", children: "Automatic" }),
+          ids(["weather"]).map((id) => /* @__PURE__ */ a.jsx("option", { value: id, children: fname(id) }, id))
+        ] }) })
+        ]),
+        /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 8 }, children: "Music: with Music Assistant set up below, the Music page shows its speakers, playlists and radio in every room. Save & push to send it to the panel." })
       ] }),
       lookEl: style === "residence" ? /* @__PURE__ */ a.jsx(ResidenceLook, { hass: h, device: t, onChange: r, rooms: rooms, fname: fname }) : null
     }),
-    style !== "classic" && view === "all" && /* @__PURE__ */ a.jsxs("div", { children: [
+    !1 && /* @__PURE__ */ a.jsxs("div", { children: [
       /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Rooms" }),
       /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Each room is one card in the panel's room sheet (tap the room name at the top of the panel). Tap a room here to edit it." }),
       rooms.map((x, i) => /* @__PURE__ */ a.jsxs("div", { style: { border: "1px solid var(--divider, rgba(127,127,127,.3))", borderRadius: 12, marginTop: 10, overflow: "hidden" }, children: [
