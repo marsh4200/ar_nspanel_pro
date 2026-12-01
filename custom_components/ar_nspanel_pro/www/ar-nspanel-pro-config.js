@@ -10036,11 +10036,14 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
     ] })
   ] });
 }
-function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn }) {
+// roomIndex: the editor sits inside that room's settings (one list per room);
+// without it, a room drop-down picks which room's list to edit
+function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: fixed }) {
   const cfg = t.elegant ?? {};
   const rooms = elRooms(cfg);
   const [ri, setRi] = M.useState(0);
-  const i = Math.min(ri, Math.max(0, rooms.length - 1));
+  const inRoom = typeof fixed === "number";
+  const i = Math.min(inRoom ? fixed : ri, Math.max(0, rooms.length - 1));
   if (!rooms.length) return /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Add a room first (above)." });
   const room = rooms[i] || {};
   const list = Array.isArray(room.rsWatch) ? room.rsWatch : [];
@@ -10052,8 +10055,8 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn }) {
   const tv = elList(room.watch)[0];
   const add = () => saveList(list.concat([{ id: rsWid(""), name: "", steps: tv ? [{ t: "on", e: tv }, { t: "input", e: tv }] : [{ t: "on" }] }]));
   return /* @__PURE__ */ a.jsxs("div", { children: [
-    /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 8 }, children: "Tapping Watch on the panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps in Home Assistant (TV on, input, receiver source, app, lights) and ticks them off on the panel, then shows the remote. Without sources, Watch shows the room's TVs as before." }),
-    rooms.length > 1 && /* @__PURE__ */ a.jsx(X, { label: "Room", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: i, onChange: (m) => setRi(Number(m.target.value)), children: rooms.map((x, k) => /* @__PURE__ */ a.jsx("option", { value: k, children: (x.name || "Room " + (k + 1)) + (Array.isArray(x.rsWatch) && x.rsWatch.length ? " (" + x.rsWatch.length + ")" : "") }, k)) }) }),
+    /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 8 }, children: inRoom ? "Tapping Watch on this room's panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps (TV on, input, receiver source, app, lights) and ticks them off, then shows the remote. With no sources here, Watch shows this room's TVs." : "Tapping Watch on the panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps in Home Assistant (TV on, input, receiver source, app, lights) and ticks them off on the panel, then shows the remote. Without sources, Watch shows the room's TVs as before." }),
+    !inRoom && rooms.length > 1 && /* @__PURE__ */ a.jsx(X, { label: "Room", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: i, onChange: (m) => setRi(Number(m.target.value)), children: rooms.map((x, k) => /* @__PURE__ */ a.jsx("option", { value: k, children: (x.name || "Room " + (k + 1)) + (Array.isArray(x.rsWatch) && x.rsWatch.length ? " (" + x.rsWatch.length + ")" : "") }, k)) }) }),
     list.map((s, k) => /* @__PURE__ */ a.jsx(RsWatchSource, { hass: h, src: s, fname: fn, first: k === 0, last: k === list.length - 1,
       onChange: (v) => saveList(list.map((x, n) => (n === k ? { ...v, id: x.id || rsWid(v.name) } : x))),
       onRemove: () => saveList(list.filter((x, n) => n !== k)),
@@ -10065,7 +10068,7 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn }) {
         v[j] = list[k];
         saveList(v);
       } }, s.id || k)),
-    /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 10 }, onClick: add, children: "+ Add a source" + (rooms.length > 1 ? " to " + (room.name || "this room") : "") })
+    /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 10 }, onClick: add, children: inRoom ? "+ Add a TV source to " + (room.name ? "the " + room.name.toLowerCase() : "this room") : "+ Add a source" + (rooms.length > 1 ? " to " + (room.name || "this room") : "") })
   ] });
 }
 
@@ -10344,10 +10347,10 @@ function ResidenceLook({ hass: h, device: t, onChange: r, rooms: R, fname: fn })
         ] })),
         step(4, "Glow when on", RS_GLOWS.filter((o) => o[0] === glow)[0][1], "", seg(glow, RS_GLOWS, (v) => save({ accent: v === "warm" ? void 0 : v }), !0)),
         /* @__PURE__ */ a.jsxs("details", { className: "rsmore", children: [
-          /* @__PURE__ */ a.jsxs("summary", { children: ["More options", /* @__PURE__ */ a.jsx("small", { children: "Single-button icons and uploads, light drawings, shades, customer settings and PIN, calendar, Room Off and the music bar, and the Watch sources (Netflix, Apple TV, DStv… with your logos and what each one switches on)." })] }),
+          /* @__PURE__ */ a.jsxs("summary", { children: ["More options", /* @__PURE__ */ a.jsx("small", { children: "Single-button icons and uploads, light drawings, shades, customer settings and PIN, calendar, Room Off and the music bar. Watch sources (what to watch) are set in each room." })] }),
           /* @__PURE__ */ a.jsx(ResidenceMore, { hass: h, rc: rc, save: save, rooms: R, fname: fn, utilities: elList((t.elegant || {}).utilities) }),
           /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "20px 0 6px" }, children: "Watch sources (what to watch)" }),
-          /* @__PURE__ */ a.jsx(RsWatchEditor, { hass: h, device: t, onChange: r, fname: fn })
+          /* @__PURE__ */ a.jsx("div", { className: "hint", children: "These are now set in each room: open the room (the Rooms step, or the room under All settings) and use \"What to watch in …\" under its TVs." })
         ] })
       ] }),
       /* @__PURE__ */ a.jsx("div", { className: "rsside", children: /* @__PURE__ */ a.jsxs("div", { className: "rspv", children: [
@@ -10393,7 +10396,7 @@ const EZ_CATS = [
   { key: "lights", title: "Lights", hint: "Lights, switches, fans", add: "lights", icon: "lights" },
   { key: "climate", title: "Climate", hint: "Aircon / thermostat", add: "aircon", icon: "climate" },
   { key: "music", title: "Listen", hint: "Speakers and amps", add: "speaker", icon: "music" },
-  { key: "watch", title: "Watch", hint: "TVs (what to watch is under Look > More options)", add: "TV", icon: "watch", rs: !0 },
+  { key: "watch", title: "Watch", hint: "TVs in this room (what to watch: below)", add: "TV", icon: "watch", rs: !0 },
   { key: "shades", title: "Shades", hint: "Blinds, curtains, gates", add: "shades", icon: "shades" },
   { key: "scenes", title: "Scenes", hint: "Up to 4 quick buttons", add: "scenes", icon: "scenes" },
   { key: "presence", title: "Presence", hint: "Motion sensors", add: "sensor", icon: "presence" }
@@ -10596,6 +10599,9 @@ function EasySetup({ hass: h, device: t, onChange: r, style, rooms, start, save,
           ez("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" } }, Object.keys(EL_ICONS).map((k) => ez("button", { key: k, className: "btn ghost", title: k, style: { padding: 6, borderColor: x.icon === k ? "#f2b866" : void 0, color: x.icon === k ? "#f2b866" : void 0 }, onClick: () => setRoom(cur, { icon: k }) }, elIcon(k, 18))))),
         ez("div", { className: "ezh" }, "What's in the " + (x.name || "room") + "? Tap + to add"),
         ez("div", { className: "ezcats" }, cats.map(card)),
+        rs && ez("div", { className: "ezcat", style: { marginTop: 12 } },
+          ez("div", { className: "ezch" }, ez("span", { className: "ezci" }, ezSvg("watch")), ez("span", null, ez("b", null, "What to watch in the " + (x.name || "room").toLowerCase()), ez("small", null, "The tiles this room's panel shows when you tap Watch")), elList(x.rsWatch).length > 0 && ez("span", { className: "ezn" }, String(elList(x.rsWatch).length))),
+          a.jsx(RsWatchEditor, { hass: h, device: t, onChange: r, fname, roomIndex: cur })),
         rs && ez("details", { style: { marginTop: 12 } }, ez("summary", { style: { cursor: "pointer", fontWeight: 600 } }, "Room photo: " + (x.rsImage ? "its own photo" : "same as the house")), ez("div", { style: { marginTop: 8 } }, a.jsx(RsPhotoPick, { hass: h, value: x.rsImage, allowHouse: !0, onChange: (v) => setRoom(cur, { rsImage: v }) }))),
         ez("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 } },
           ez("button", { className: "btn " + (start === cur ? "primary" : "ghost"), onClick: () => save({ start: cur }) }, start === cur ? "The panel starts in this room" : "Start the panel in this room"),
@@ -10883,6 +10889,10 @@ function ElegantCard({ hass: h, device: t, onChange: r }) {
           /* @__PURE__ */ a.jsx("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: Object.keys(EL_ICONS).map((k) => /* @__PURE__ */ a.jsx("button", { className: "btn ghost", title: k, style: { padding: 6, borderColor: x.icon === k ? "#f2b866" : void 0, color: x.icon === k ? "#f2b866" : void 0 }, onClick: () => setRoom(i, { icon: k }), children: elIcon(k, 19) }, k)) }),
           EL_ROOM_CATS.map((c) => field(c, elList(x[c.key]), (v) => setRoom(i, { [c.key]: v.length ? v : void 0 }), i)),
           style === "residence" && field(RS_WATCH, elList(x.watch), (v) => setRoom(i, { watch: v.length ? v : void 0 }), i),
+          style === "residence" && /* @__PURE__ */ a.jsxs("div", { children: [
+            /* @__PURE__ */ a.jsx("div", { style: lbl, children: "What to watch in the " + (x.name || "room").toLowerCase() }),
+            /* @__PURE__ */ a.jsx(RsWatchEditor, { hass: h, device: t, onChange: r, fname: fname, roomIndex: i })
+          ] }),
           style === "residence" && /* @__PURE__ */ a.jsxs("div", { children: [
             /* @__PURE__ */ a.jsx("div", { style: lbl, children: "Room photo (Residence)" }),
             /* @__PURE__ */ a.jsx(RsPhotoPick, { hass: h, value: x.rsImage, allowHouse: !0, onChange: (v) => setRoom(i, { rsImage: v }) })
