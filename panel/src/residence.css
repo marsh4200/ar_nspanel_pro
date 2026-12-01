@@ -1377,18 +1377,44 @@ html.ar-s57 #screensaver *:not(.rsk-flap),html.ar-s57 #screensaver *::before,htm
 html.ar-s57.ar-asleep #pages *,html.ar-s57.ar-asleep #pages *::before,html.ar-s57.ar-asleep #pages *::after{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}
 
 /* ===== page animation (Settings > Display > Page animation; elegant.js animPage) =====
-   Lite: only the arriving page moves, as one layer, 0.26 s. Standard = no classes. */
+   6.0.5: both pages move (the one you leave and the one that arrives), over real
+   distances, about half a second. Only transform and opacity (GPU). Standard = no classes.
+   Glide: full-width slide with parallax. Depth: home sinks back, the page comes forward.
+   Iris: the page grows out of its home button and shrinks back into it. Rise: the page
+   lifts up like a sheet and drops back down. */
 .el-root.skin-residence .el-page.pa-pre{opacity:0}
-.el-root.skin-residence .el-page.pa-in{-webkit-animation:.26s cubic-bezier(.2,.8,.2,1) both;animation:.26s cubic-bezier(.2,.8,.2,1) both}
-.el-root.skin-residence.pa-glide .el-page.pa-in{-webkit-animation-name:paFromR;animation-name:paFromR}
-.el-root.skin-residence.pa-glide.pa-back .el-page.pa-in{-webkit-animation-name:paFromL;animation-name:paFromL}
-.el-root.skin-residence.pa-depth .el-page.pa-in{-webkit-animation-name:paFromNear;animation-name:paFromNear}
-.el-root.skin-residence.pa-iris .el-page.pa-in{-webkit-animation-name:paGrow;animation-name:paGrow}
-.el-root.skin-residence.pa-rise .el-page.pa-in{-webkit-animation-name:paFromB;animation-name:paFromB}
-.el-root.skin-residence.pa-depth.pa-back .el-page.pa-in,.el-root.skin-residence.pa-iris.pa-back .el-page.pa-in,.el-root.skin-residence.pa-rise.pa-back .el-page.pa-in{-webkit-animation-name:paHome;animation-name:paHome}
-@-webkit-keyframes paFromR{from{opacity:0;-webkit-transform:translate3d(36px,0,0)}to{opacity:1;-webkit-transform:none}}@keyframes paFromR{from{opacity:0;transform:translate3d(36px,0,0)}to{opacity:1;transform:none}}
-@-webkit-keyframes paFromL{from{opacity:0;-webkit-transform:translate3d(-36px,0,0)}to{opacity:1;-webkit-transform:none}}@keyframes paFromL{from{opacity:0;transform:translate3d(-36px,0,0)}to{opacity:1;transform:none}}
-@-webkit-keyframes paFromNear{from{opacity:0;-webkit-transform:scale(1.03)}to{opacity:1;-webkit-transform:none}}@keyframes paFromNear{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
-@-webkit-keyframes paGrow{from{opacity:0;-webkit-transform:scale(.9)}to{opacity:1;-webkit-transform:none}}@keyframes paGrow{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
-@-webkit-keyframes paFromB{from{opacity:0;-webkit-transform:translate3d(0,32px,0)}to{opacity:1;-webkit-transform:none}}@keyframes paFromB{from{opacity:0;transform:translate3d(0,32px,0)}to{opacity:1;transform:none}}
-@-webkit-keyframes paHome{from{opacity:0;-webkit-transform:scale(.97)}to{opacity:1;-webkit-transform:none}}@keyframes paHome{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.el-root.skin-residence .el-page.pa-in,.el-root.skin-residence .el-page.pa-out{-webkit-animation:.52s cubic-bezier(.16,.84,.24,1) both;animation:.52s cubic-bezier(.16,.84,.24,1) both;-webkit-backface-visibility:hidden;backface-visibility:hidden;will-change:transform,opacity}
+.el-root.skin-residence .el-page.pa-in{z-index:2}
+.el-root.skin-residence .el-page.pa-out{visibility:visible;opacity:1;pointer-events:none;z-index:1;-webkit-animation-duration:.44s;animation-duration:.44s}
+/* going back, the page that closes stays above home */
+.el-root.skin-residence.pa-back .el-page.pa-out{z-index:3;-webkit-animation-duration:.46s;animation-duration:.46s}
+.el-root.skin-residence.pa-glide .el-page.pa-in{-webkit-animation-name:paGlideIn;animation-name:paGlideIn}
+.el-root.skin-residence.pa-glide .el-page.pa-out{-webkit-animation-name:paGlideOut;animation-name:paGlideOut}
+.el-root.skin-residence.pa-glide.pa-back .el-page.pa-in{-webkit-animation-name:paGlideBackIn;animation-name:paGlideBackIn}
+.el-root.skin-residence.pa-glide.pa-back .el-page.pa-out{-webkit-animation-name:paGlideBackOut;animation-name:paGlideBackOut}
+.el-root.skin-residence.pa-depth .el-page.pa-in{-webkit-animation-name:paDepthIn;animation-name:paDepthIn}
+.el-root.skin-residence.pa-depth .el-page.pa-out{-webkit-animation-name:paSinkOut;animation-name:paSinkOut}
+.el-root.skin-residence.pa-depth.pa-back .el-page.pa-in{-webkit-animation-name:paSinkIn;animation-name:paSinkIn}
+.el-root.skin-residence.pa-depth.pa-back .el-page.pa-out{-webkit-animation-name:paDepthOut;animation-name:paDepthOut}
+.el-root.skin-residence.pa-iris .el-page.pa-in{-webkit-animation-name:paIrisIn;animation-name:paIrisIn}
+.el-root.skin-residence.pa-iris .el-page.pa-out{-webkit-animation-name:paBehindOut;animation-name:paBehindOut}
+.el-root.skin-residence.pa-iris.pa-back .el-page.pa-in{-webkit-animation-name:paBehindIn;animation-name:paBehindIn}
+.el-root.skin-residence.pa-iris.pa-back .el-page.pa-out{-webkit-animation-name:paIrisOut;animation-name:paIrisOut}
+.el-root.skin-residence.pa-rise .el-page.pa-in{-webkit-animation-name:paRiseIn;animation-name:paRiseIn}
+.el-root.skin-residence.pa-rise .el-page.pa-out{-webkit-animation-name:paBehindOut;animation-name:paBehindOut}
+.el-root.skin-residence.pa-rise.pa-back .el-page.pa-in{-webkit-animation-name:paBehindIn;animation-name:paBehindIn}
+.el-root.skin-residence.pa-rise.pa-back .el-page.pa-out{-webkit-animation-name:paRiseOut;animation-name:paRiseOut}
+@-webkit-keyframes paGlideIn{from{-webkit-transform:translate3d(100%,0,0)}to{-webkit-transform:none}}@keyframes paGlideIn{from{transform:translate3d(100%,0,0)}to{transform:none}}
+@-webkit-keyframes paGlideOut{from{opacity:1;-webkit-transform:none}to{opacity:0;-webkit-transform:translate3d(-30%,0,0)}}@keyframes paGlideOut{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(-30%,0,0)}}
+@-webkit-keyframes paGlideBackIn{from{opacity:0;-webkit-transform:translate3d(-30%,0,0)}to{opacity:1;-webkit-transform:none}}@keyframes paGlideBackIn{from{opacity:0;transform:translate3d(-30%,0,0)}to{opacity:1;transform:none}}
+@-webkit-keyframes paGlideBackOut{from{-webkit-transform:none}to{-webkit-transform:translate3d(100%,0,0)}}@keyframes paGlideBackOut{from{transform:none}to{transform:translate3d(100%,0,0)}}
+@-webkit-keyframes paDepthIn{from{opacity:0;-webkit-transform:scale(1.14)}to{opacity:1;-webkit-transform:none}}@keyframes paDepthIn{from{opacity:0;transform:scale(1.14)}to{opacity:1;transform:none}}
+@-webkit-keyframes paDepthOut{from{opacity:1;-webkit-transform:none}to{opacity:0;-webkit-transform:scale(1.14)}}@keyframes paDepthOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(1.14)}}
+@-webkit-keyframes paSinkOut{from{opacity:1;-webkit-transform:none}to{opacity:0;-webkit-transform:scale(.86)}}@keyframes paSinkOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.86)}}
+@-webkit-keyframes paSinkIn{from{opacity:0;-webkit-transform:scale(.86)}to{opacity:1;-webkit-transform:none}}@keyframes paSinkIn{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@-webkit-keyframes paIrisIn{0%{opacity:0;-webkit-transform:scale(.06)}35%{opacity:1}100%{opacity:1;-webkit-transform:none}}@keyframes paIrisIn{0%{opacity:0;transform:scale(.06)}35%{opacity:1}100%{opacity:1;transform:none}}
+@-webkit-keyframes paIrisOut{0%{opacity:1;-webkit-transform:none}65%{opacity:1}100%{opacity:0;-webkit-transform:scale(.06)}}@keyframes paIrisOut{0%{opacity:1;transform:none}65%{opacity:1}100%{opacity:0;transform:scale(.06)}}
+@-webkit-keyframes paRiseIn{from{-webkit-transform:translate3d(0,100%,0)}to{-webkit-transform:none}}@keyframes paRiseIn{from{transform:translate3d(0,100%,0)}to{transform:none}}
+@-webkit-keyframes paRiseOut{from{-webkit-transform:none}to{-webkit-transform:translate3d(0,100%,0)}}@keyframes paRiseOut{from{transform:none}to{transform:translate3d(0,100%,0)}}
+@-webkit-keyframes paBehindOut{from{opacity:1;-webkit-transform:none}to{opacity:0;-webkit-transform:scale(.93)}}@keyframes paBehindOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.93)}}
+@-webkit-keyframes paBehindIn{from{opacity:0;-webkit-transform:scale(.93)}to{opacity:1;-webkit-transform:none}}@keyframes paBehindIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}

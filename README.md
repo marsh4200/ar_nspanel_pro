@@ -80,7 +80,14 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
-## Watch: TV off and changing source like Control4 / Savant (6.0.5)
+## Page animations are back to full (6.0.6)
+
+- 6.0.1 made the animations so light that Glide, Depth, Iris and Rise all looked the same: a short fade with a few dozen pixels of movement. Now each one is its own move again, and both pages move (the page you leave as well as the one that arrives), over about half a second.
+- **Glide**: the page slides in across the full width while home drifts left and fades; going back slides it off to the right. **Depth**: home sinks back and the page comes forward; going back, the page lifts away towards you and home settles back. **Iris**: the page grows out of the button you tapped and shrinks back into it. **Rise**: the page lifts up from the bottom like a sheet and drops back down.
+- Still only movement and fading (on the GPU), no blur. Standard is still a straight cut, and panels on the lite UI keep Standard.
+- Panel screen only (panel UI 6.0.6): no new APK.
+
+## Watch: TV off and changing source like Control4 / Savant (6.0.6)
 
 - **Devices and power** (each room, under its Watch sources): every device the room's sources switch on, each with two ticks: **Off at TV off** (TV off and Room Off) and **Off on change** (changing to a source that doesn't use it). Both are ticked as standard.
 - **Changing source now ends the old one.** What the old source used and the new one doesn't goes off (Apple TV off when you go to DStv); a device you keep on has its playback stopped instead. What both use (the TV, the amp) stays on and only changes input, so nothing power-cycles. The panel ticks these off with the new source's steps ("Turning off Apple TV").

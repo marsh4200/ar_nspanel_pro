@@ -3655,7 +3655,10 @@ export function buildElegant(cfg, ctx, skin) {
   const nextFrame = window.requestAnimationFrame ? (f) => window.requestAnimationFrame(f) : (f) => setTimeout(f, 16);
   function paClear() {
     clearTimeout(paT);
-    Array.prototype.forEach.call(root.querySelectorAll(".pa-in,.pa-pre"), (n) => n.classList.remove("pa-in", "pa-pre"));
+    Array.prototype.forEach.call(root.querySelectorAll(".pa-in,.pa-pre,.pa-out"), (n) => {
+      n.classList.remove("pa-in", "pa-pre", "pa-out");
+      n.style.webkitTransformOrigin = n.style.transformOrigin = "";
+    });
     PA_MODES.forEach((m) => root.classList.remove("pa-" + m));
     root.classList.remove("pa-back");
   }
@@ -3677,17 +3680,18 @@ export function buildElegant(cfg, ctx, skin) {
     const pin = pages[to].el;
     if (PA_MODES.indexOf(mode) < 0) return paDone();
     const back = to === "home";
-    pin.style.webkitTransformOrigin = pin.style.transformOrigin = "";
-    const page = back ? pages[from].el : pin;
-    if (mode === "iris") {
-      // the page grows out of the home button it belongs to
+    // both pages move: the one you leave (pa-out) and the one that arrives (pa-in)
+    const pout = pages[from] ? pages[from].el : null;
+    const page = back ? pout : pin; // the page that opens / closes over home
+    if (mode === "iris" && page) {
+      // the page grows out of the home button it belongs to, and shrinks back into it
       const btn = pages.home && pages.home.el.querySelector(".rs-k-" + (back ? from : to));
       const ring = btn && btn.querySelector(".rs-ring");
-      if (!back && ring && page.offsetWidth) {
+      if (ring && page.offsetWidth) {
         const r = ring.getBoundingClientRect();
         const pr = page.getBoundingClientRect();
         const sc = pr.width / page.offsetWidth || 1;
-        if (r.width) pin.style.webkitTransformOrigin = pin.style.transformOrigin = Math.round((r.left + r.width / 2 - pr.left) / sc) + "px " + Math.round((r.top + r.height / 2 - pr.top) / sc) + "px";
+        if (r.width) page.style.webkitTransformOrigin = page.style.transformOrigin = Math.round((r.left + r.width / 2 - pr.left) / sc) + "px " + Math.round((r.top + r.height / 2 - pr.top) / sc) + "px";
       }
     }
     paBusy = true;
@@ -3696,9 +3700,10 @@ export function buildElegant(cfg, ctx, skin) {
       if (run !== paRun) return; // another page was opened meanwhile
       root.classList.add("pa-" + mode);
       if (back) root.classList.add("pa-back");
+      if (pout && pout !== pin) pout.classList.add("pa-out");
       pin.classList.remove("pa-pre");
       pin.classList.add("pa-in");
-      paT = setTimeout(paDone, 300);
+      paT = setTimeout(paDone, 560);
     });
   }
 
