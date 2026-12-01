@@ -80,6 +80,14 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## Watch: TV off and changing source like Control4 / Savant (6.0.5)
+
+- **Devices and power** (each room, under its Watch sources): every device the room's sources switch on, each with two ticks: **Off at TV off** (TV off and Room Off) and **Off on change** (changing to a source that doesn't use it). Both are ticked as standard.
+- **Changing source now ends the old one.** What the old source used and the new one doesn't goes off (Apple TV off when you go to DStv); a device you keep on has its playback stopped instead. What both use (the TV, the amp) stays on and only changes input, so nothing power-cycles. The panel ticks these off with the new source's steps ("Turning off Apple TV").
+- **When leaving this source** (each source, under its steps): steps that run when another source is picked or the TV goes off, before anything goes off, e.g. a scene that puts the lights back after a movie.
+- The old "off on Room Off" tick in a Turn on step is now the room's list; a device you had unticked starts unticked there. The off command (remote) and off button (button) stay on the step.
+- Home Assistant only: no new APK or panel app.
+
 ## HDL S57: a tap always brings the screen back (6.0.4)
 
 - On the S57 the screen could go black and stay black ("deep sleep"), with the panel still on, until a reboot. When the screen is off (screensaver Off, night screen-off or Home Assistant's screen off), it is the panel page that wakes on a tap, and if the page was stuck nothing turned the screen back on.

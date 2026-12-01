@@ -9900,7 +9900,13 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
   const ids = (doms) => Object.keys(states).filter((id) => !doms || doms.includes(id.split(".")[0])).sort((x, y) => fn(x).localeCompare(fn(y)));
   const steps = Array.isArray(s.steps) ? s.steps : [];
   const setSteps = (v) => set({ ...s, steps: v });
-  const setStep = (i, m) => setSteps(steps.map((x, k) => (k === i ? { ...x, ...m } : x)));
+  const exits = Array.isArray(s.exit) ? s.exit : [];
+  const setExits = (v) => set({ ...s, exit: v.length ? v : void 0 });
+  // i: a start-up step's number, or "x" + n for the n-th leaving step
+  const setStep = (i, m) => {
+    if (typeof i === "string") return setExits(exits.map((x, k) => (k === Number(i.slice(1)) ? { ...x, ...m } : x)));
+    setSteps(steps.map((x, k) => (k === i ? { ...x, ...m } : x)));
+  };
   const up = async (f) => {
     if (!f) return;
     setBusy(!0);
@@ -9950,32 +9956,12 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
   const logo = s.logo && s.logo.src;
   const lprev = { width: 56, height: 56, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "repeating-conic-gradient(#2b2d32 0 25%,#1f2125 0 50%) 0 0/14px 14px", border: "1px solid rgba(255,255,255,.15)", overflow: "hidden" };
   const tiny = { padding: "4px 9px", minWidth: 0 };
-  return /* @__PURE__ */ a.jsxs("div", { style: box, children: [
-    /* @__PURE__ */ a.jsxs("div", { style: row, children: [
-      /* @__PURE__ */ a.jsx("span", { style: lprev, children: logo ? /* @__PURE__ */ a.jsx("img", { alt: "", src: rsSrc(logo), style: { maxWidth: "86%", maxHeight: "86%", objectFit: "contain" } }) : /* @__PURE__ */ a.jsx("span", { style: { fontSize: 10, opacity: 0.6 }, children: "Logo" }) }),
-      /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "1 1 160px", minWidth: 0 }, placeholder: "Name on the panel, e.g. Netflix", value: s.name || "", onChange: (m) => set({ ...s, name: m.target.value }) }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: first, title: "Move up", onClick: () => move(-1), children: "↑" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: last, title: "Move down", onClick: () => move(1), children: "↓" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); }, children: open ? "Done" : "Edit" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: del, children: "Remove" })
-    ] }),
-    !open && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 6 }, children: steps.length ? steps.map((x) => (RS_STEP_TYPES.filter((q) => q[0] === x.t)[0] || [0, "Step"])[1] + (x.e ? " " + fn(x.e) : "") + (x.label || x.v ? " → " + (x.label || x.v) : "") + (x.t === "wait" ? " " + (x.s || 0) + " s" : "")).join(" · ") : "No steps yet" }),
-    open && /* @__PURE__ */ a.jsxs("div", { style: { marginTop: 10 }, children: [
-      /* @__PURE__ */ a.jsxs("div", { style: { ...row, fontSize: 13 }, children: [
-        /* @__PURE__ */ a.jsxs("label", { className: "btn ghost", style: { position: "relative", overflow: "hidden" }, children: [
-          busy ? "Uploading…" : logo ? "Change logo" : "Upload logo",
-          /* @__PURE__ */ a.jsx("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", disabled: busy, style: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }, onChange: (m) => (up(m.target.files && m.target.files[0]), (m.target.value = "")) })
-        ] }),
-        /* @__PURE__ */ a.jsxs("label", { children: [/* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: cut, onChange: (m) => setCut(m.target.checked) }), " Remove the background (only the logo shows)"] }),
-        logo && /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => set({ ...s, logo: void 0 }), children: "No logo" })
-      ] }),
-      err && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80", marginTop: 6 }, children: err }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When it's tapped, in this order" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Each step can use a media player, a remote (sends a command, e.g. an IR blaster) or a button (pressed). Steps that are already done (TV on, already on HDMI 1) are skipped, so changing source only changes what's different. Room Off switches off every device a step turned on; for a remote you can give its off command, for a button pick the button that switches it off." }),
-      steps.map((st, i) => {
+  // the rows of one step list: the start-up steps, or (exit) the leaving steps
+  const stepRows = (list, setList, exit) => list.map((st, j) => {
+        const i = exit ? "x" + j : j;
         const ty = RS_STEP_TYPES.filter((q) => q[0] === st.t)[0] || RS_STEP_TYPES[0];
-        return /* @__PURE__ */ a.jsxs("div", { style: { ...row, padding: "6px 0", borderTop: i ? "1px solid var(--divider, rgba(127,127,127,.2))" : "none" }, children: [
-          /* @__PURE__ */ a.jsx("span", { style: { width: 22, height: 22, borderRadius: 11, display: "grid", placeItems: "center", fontSize: 12, background: "var(--surface2, rgba(255,255,255,.08))", flex: "none" }, children: i + 1 }),
+        return /* @__PURE__ */ a.jsxs("div", { style: { ...row, padding: "6px 0", borderTop: j ? "1px solid var(--divider, rgba(127,127,127,.2))" : "none" }, children: [
+          /* @__PURE__ */ a.jsx("span", { style: { width: 22, height: 22, borderRadius: 11, display: "grid", placeItems: "center", fontSize: 12, background: "var(--surface2, rgba(255,255,255,.08))", flex: "none" }, children: j + 1 }),
           /* @__PURE__ */ a.jsx("select", { className: "inp", style: { flex: "0 1 200px", minWidth: 0 }, value: ty[0], onChange: (m) => { const t = m.target.value; setStep(i, { t, v: void 0, via: void 0, label: t === "vol" ? rsVolLabel("set", 30) : void 0, s: t === "wait" ? 3 : void 0, m: t === "vol" ? "set" : void 0, n: t === "vol" ? 30 : void 0, e: t === "wait" || (t === "vol" && !/^media_player\./.test(st.e || "")) ? void 0 : st.e }); }, children: RS_STEP_TYPES.map((q) => /* @__PURE__ */ a.jsx("option", { value: q[0], children: q[1] }, q[0])) }),
           ty[0] !== "wait" && entSel(st.e, ty[2], (v) => setStep(i, ["input", "source", "app", "cmd"].includes(ty[0]) ? { e: v, v: void 0, via: void 0, label: void 0 } : ty[0] === "on" ? { e: v, v: void 0, offV: void 0 } : { e: v }), ty[0] === "action" ? "Device (optional)" : void 0),
           ["input", "source", "app"].includes(ty[0]) && !/^(button|input_button)\./.test(st.e || "") && valSel(st, i, ty[0] === "app" ? "app" : "input", "v", ty[0] === "app" ? "Pick the app…" : "Pick the input…"),
@@ -9997,15 +9983,41 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
             }
           } }),
           ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "v", "On command (none: turn the remote on)"),
-          ty[0] === "on" && /* @__PURE__ */ a.jsxs("label", { style: { fontSize: 12.5, display: "flex", alignItems: "center", gap: 4 }, title: "Untick for something that should stay on after Room Off", children: [/* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: st.off !== !1, onChange: (m) => setStep(i, { off: m.target.checked ? void 0 : !1 }) }), "off on Room Off"] }),
-          ty[0] === "on" && st.off !== !1 && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "offV", "Room Off command (none: turn the remote off)"),
+          !exit && ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "offV", "Off command (none: turn the remote off)"),
           ty[0] === "on" && /^remote\./.test(st.e || "") && noteOf(st, "cmd"),
-          ty[0] === "on" && st.off !== !1 && /^(input_)?button\./.test(st.e || "") && entSel(st.offE, ["button", "input_button"], (v) => setStep(i, { offE: v }), "Room Off presses (pick the off button)"),
-          /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: !i, onClick: () => setSteps(steps.map((x, k) => (k === i - 1 ? steps[i] : k === i ? steps[i - 1] : x))), children: "↑" }),
-          /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setSteps(steps.filter((x, k) => k !== i)), children: "✕" })
-        ] }, i);
-      }),
+          !exit && ty[0] === "on" && /^(input_)?button\./.test(st.e || "") && entSel(st.offE, ["button", "input_button"], (v) => setStep(i, { offE: v }), "Off button (pick the button that switches it off)"),
+          /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: !j, onClick: () => setList(list.map((x, k) => (k === j - 1 ? list[j] : k === j ? list[j - 1] : x))), children: "↑" }),
+          /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setList(list.filter((x, k) => k !== j)), children: "✕" })
+        ] }, j);
+      });
+  return /* @__PURE__ */ a.jsxs("div", { style: box, children: [
+    /* @__PURE__ */ a.jsxs("div", { style: row, children: [
+      /* @__PURE__ */ a.jsx("span", { style: lprev, children: logo ? /* @__PURE__ */ a.jsx("img", { alt: "", src: rsSrc(logo), style: { maxWidth: "86%", maxHeight: "86%", objectFit: "contain" } }) : /* @__PURE__ */ a.jsx("span", { style: { fontSize: 10, opacity: 0.6 }, children: "Logo" }) }),
+      /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "1 1 160px", minWidth: 0 }, placeholder: "Name on the panel, e.g. Netflix", value: s.name || "", onChange: (m) => set({ ...s, name: m.target.value }) }),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: first, title: "Move up", onClick: () => move(-1), children: "↑" }),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: last, title: "Move down", onClick: () => move(1), children: "↓" }),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); }, children: open ? "Done" : "Edit" }),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: del, children: "Remove" })
+    ] }),
+    !open && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 6 }, children: steps.length ? steps.map((x) => (RS_STEP_TYPES.filter((q) => q[0] === x.t)[0] || [0, "Step"])[1] + (x.e ? " " + fn(x.e) : "") + (x.label || x.v ? " → " + (x.label || x.v) : "") + (x.t === "wait" ? " " + (x.s || 0) + " s" : "")).join(" · ") : "No steps yet" }),
+    open && /* @__PURE__ */ a.jsxs("div", { style: { marginTop: 10 }, children: [
+      /* @__PURE__ */ a.jsxs("div", { style: { ...row, fontSize: 13 }, children: [
+        /* @__PURE__ */ a.jsxs("label", { className: "btn ghost", style: { position: "relative", overflow: "hidden" }, children: [
+          busy ? "Uploading…" : logo ? "Change logo" : "Upload logo",
+          /* @__PURE__ */ a.jsx("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", disabled: busy, style: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }, onChange: (m) => (up(m.target.files && m.target.files[0]), (m.target.value = "")) })
+        ] }),
+        /* @__PURE__ */ a.jsxs("label", { children: [/* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: cut, onChange: (m) => setCut(m.target.checked) }), " Remove the background (only the logo shows)"] }),
+        logo && /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => set({ ...s, logo: void 0 }), children: "No logo" })
+      ] }),
+      err && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80", marginTop: 6 }, children: err }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When it's tapped, in this order" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Each step can use a media player, a remote (sends a command, e.g. an IR blaster) or a button (pressed). Steps that are already done (TV on, already on HDMI 1) are skipped, so changing source only changes what's different. For a remote you can give its off command, for a button pick the button that switches it off. What goes off with the TV or on a source change is set per room under Devices and power." }),
+      stepRows(steps, setSteps, !1),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setSteps(steps.concat([{ t: steps.length ? "input" : "on" }])), children: "+ Add a step" }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When leaving this source" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Runs when another source is picked or the TV goes off, before anything is switched off. For what can't be undone by itself, e.g. a scene that puts the lights back. Which devices go off is set per room under Devices and power." }),
+      stepRows(exits, setExits, !0),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setExits(exits.concat([{ t: "scene" }])), children: "+ Add a leaving step" }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "The remote on the panel" }),
       /* @__PURE__ */ a.jsxs("div", { style: row, children: [
         /* @__PURE__ */ a.jsx("span", { style: { width: 120, fontSize: 13 }, children: "Arrows and OK" }),
@@ -10053,6 +10065,33 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: 
     r({ elegant: next });
   };
   const tv = elList(room.watch)[0];
+  // Devices and power: every device the room's sources switch on, with what turns it off
+  const power = room.rsWatchPower && typeof room.rsWatchPower === "object" ? room.rsWatchPower : {};
+  const savePower = (e, k, v) => {
+    const cur = power[e] || {};
+    const p = { ...power, [e]: { tv: cur.tv, sw: cur.sw, [k]: v } };
+    const next = { ...cfg, rooms: rooms.map((x, n) => (n === i ? { ...x, rsWatchPower: p } : x)) };
+    ["title", "lights", "climate", "music", "shades", "scenes"].forEach((k2) => delete next[k2]);
+    r({ elegant: next });
+  };
+  const devs = [];
+  const devAdd = (e, name, keep) => {
+    let d = devs.filter((x) => x.e === e)[0];
+    if (!d) devs.push((d = { e, by: [], keep: !1 }));
+    if (name && d.by.indexOf(name) < 0) d.by.push(name);
+    if (keep) d.keep = !0;
+  };
+  list.forEach((sc) => {
+    const nm = sc.name || "Source";
+    (Array.isArray(sc.steps) ? sc.steps : []).forEach((st) => {
+      if (!st || !st.e || ["on", "input", "source", "app"].indexOf(st.t) < 0 || /^(scene|script)\./.test(st.e)) return;
+      if (/^(input_)?button\./.test(st.e) && !st.offE) return;
+      if (/^remote\./.test(st.e) && st.t !== "on") return;
+      devAdd(st.e, nm, st.off === !1);
+    });
+    [sc.player, sc.volume].forEach((e) => e && devAdd(e, nm, !1));
+  });
+  const pOn = (d, k) => (power[d.e] && typeof power[d.e][k] === "boolean" ? power[d.e][k] : !d.keep);
   const add = () => saveList(list.concat([{ id: rsWid(""), name: "", steps: tv ? [{ t: "on", e: tv }, { t: "input", e: tv }] : [{ t: "on" }] }]));
   return /* @__PURE__ */ a.jsxs("div", { children: [
     /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 8 }, children: inRoom ? "Tapping Watch on this room's panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps (TV on, input, receiver source, app, lights) and ticks them off, then shows the remote. With no sources here, Watch shows this room's TVs." : "Tapping Watch on the panel asks \"What would you like to watch?\" and shows these as tiles with your logos. Tapping one runs its steps in Home Assistant (TV on, input, receiver source, app, lights) and ticks them off on the panel, then shows the remote. Without sources, Watch shows the room's TVs as before." }),
@@ -10068,6 +10107,16 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: 
         v[j] = list[k];
         saveList(v);
       } }, s.id || k)),
+    devs.length > 0 && /* @__PURE__ */ a.jsxs("div", { style: { border: "1px solid var(--divider, rgba(127,127,127,.25))", borderRadius: 12, padding: "10px 12px", marginTop: 12, background: "var(--surface, rgba(255,255,255,.03))" }, children: [
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", marginBottom: 4 }, children: "Devices and power" + (room.name && !inRoom ? " · " + room.name : "") }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Like Control4 and Savant: TV off (and Room Off) switches off what's ticked. Changing source switches off what the new source doesn't use, if ticked; a device left on has its playback stopped. A device the new source also uses (the TV, the amp) stays on and only changes input." }),
+      /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 92px 112px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device (used by)" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Off at TV off" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Off on change" })] }),
+      devs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 92px 112px", gap: 6, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
+        /* @__PURE__ */ a.jsxs("span", { style: { minWidth: 0 }, children: [fn(d.e), /* @__PURE__ */ a.jsx("small", { style: { display: "block", opacity: 0.6, fontSize: 12 }, children: d.by.join(", ") })] }),
+        /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: /* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: pOn(d, "tv"), title: "Switched off by TV off and Room Off", onChange: (m) => savePower(d.e, "tv", m.target.checked) }) }),
+        /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: /* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: pOn(d, "sw"), title: "Switched off when changing to a source that doesn't use it (untick: it stays on, playback stopped)", onChange: (m) => savePower(d.e, "sw", m.target.checked) }) })
+      ] }, d.e))
+    ] }),
     /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 10 }, onClick: add, children: inRoom ? "+ Add a TV source to " + (room.name ? "the " + room.name.toLowerCase() : "this room") : "+ Add a source" + (rooms.length > 1 ? " to " + (room.name || "this room") : "") })
   ] });
 }

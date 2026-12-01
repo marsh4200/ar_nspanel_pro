@@ -25,8 +25,14 @@ Tapping a source on the panel runs its steps here, one after the other, for real
 (each Home Assistant call is waited for), and reports every step on the retained
 ``state/rs_watch`` topic, so the panel ticks them off as they finish. A step that
 is already done (the TV is on, the input is already HDMI 1) is skipped, so
-changing source only changes what is different. Room Off (or "TV off") switches
-off everything the running source switched on.
+changing source only changes what is different.
+
+Power, like Control4 / Savant: each room has ``rsWatchPower`` ({device: {"tv": bool,
+"sw": bool}}, both true unless set). TV off / Room Off runs the source's leaving
+steps (``"exit": [...]``) and switches off every device switched on since the last
+TV off that is ticked "tv". Changing source runs the old source's leaving steps and
+switches off what the new source doesn't use and is ticked "sw" (untick: it stays
+on and its playback is stopped); what both use stays on.
 
 Only the steps, remote and devices in the saved config are ever acted on: the
 panel sends a room number and a source id, never entities or services.
@@ -111,6 +117,18 @@ def _source(bridge: Any, room: Any, sid: Any) -> dict[str, Any] | None:
     return next((s for s in _sources(bridge, room) if s.get("id") == sid), None)
 
 
+def _power(bridge: Any, room: Any) -> tuple[dict[str, Any], set[str]]:
+    """The room's power toggles (rooms[i].rsWatchPower: {device: {"tv": bool, "sw": bool}})
+    and what older configs kept on."""
+    rooms = _rooms(bridge)
+    r = rooms[room] if isinstance(room, int) and 0 <= room < len(rooms) else {}
+    pw = r.get("rsWatchPower")
+    legacy: set[str] = set()
+    for s in _sources(bridge, room):
+        legacy |= _legacy_keep(s)
+    return (pw if isinstance(pw, dict) else {}), legacy
+
+
 def _ent(x: Any) -> str | None:
     return x if isinstance(x, str) and "." in x else None
 
@@ -148,7 +166,9 @@ class _Watch:
         self.tasks: dict[str, asyncio.Task] = {}
         #: device_id -> {room: [entities]} everything the room's sources switched on
         #: since the last Room Off (changing source keeps adding to it)
-        self.used: dict[str, dict[str, list[str]]] = {}
+        self.used: dict[str, dict[str, list[list[Any]]]] = {}
+        #: device_id -> {room: source id} the last source started (before it finishes)
+        self.cur: dict[str, dict[str, str]] = {}
 
 
 def _w(hass: Any) -> _Watch:
@@ -169,6 +189,10 @@ def step_label(hass: Any, st: dict[str, Any]) -> list[str]:
     """[what, on what] for the panel's checklist."""
     t, e, v = st.get("t"), _ent(st.get("e")), st.get("v")
     n = _name(hass, e)
+    if t == "_off":
+        return ["Turning off " + _name(hass, _ent(st.get("dev")) or e), ""]
+    if t == "_stop":
+        return ["Stopping " + n, ""]
     if t == "on":
         return ["Turning on " + n, ""] if _dom(e) not in ("button", "input_button") else ["Pressing " + n, ""]
     if t == "press":
@@ -216,6 +240,8 @@ async def _wait_on(hass: Any, e: str, limit: float = BOOT_WAIT) -> None:
 
 async def run_step(hass: Any, st: dict[str, Any]) -> str:
     """Do one step. Returns "done" or "skip" (already so); raises on failure."""
+    if st.get("t") in ("_off", "_stop"):
+        return await _power_step(hass, st)
     t, e, v = st.get("t"), _ent(st.get("e")), st.get("v")
     cur = hass.states.get(e) if e else None
     d = _dom(e)
@@ -323,10 +349,135 @@ async def run_step(hass: Any, st: dict[str, Any]) -> str:
     raise ValueError(f"unknown step {t!r}")
 
 
-async def _run(bridge: Any, room: int, src: dict[str, Any]) -> None:
+# ---- Control4 / Savant-style power: what goes off when the TV goes off or the source changes ----
+
+
+def _legacy_keep(src: dict[str, Any]) -> set[str]:
+    """Devices an older config marked "stay on after Room Off" (the per-step tick)."""
+    return {st["e"] for st in src.get("steps") or [] if isinstance(st, dict) and st.get("off") is False and _ent(st.get("e"))}
+
+
+def _steps(lst: Any) -> list[dict[str, Any]]:
+    """A saved step list (the "_off" / "_stop" steps are ours, never from the config)."""
+    return [s for s in lst or [] if isinstance(s, dict) and isinstance(s.get("t"), str) and not s["t"].startswith("_")] if isinstance(lst, list) else []
+
+
+def _turned_on(src: dict[str, Any]) -> list[list[Any]]:
+    """Everything a source switches on, as [how, entity, command, device] items:
+    how it goes off (turned off; a remote's off command; a button can't be turned
+    off, so its off button is pressed, if one was picked) and the device the
+    room's power toggles are kept by. Its player and volume device are in it too."""
+    out: list[list[Any]] = []
+
+    def add(item: list[Any]) -> None:
+        if not any(x[:3] == item[:3] for x in out):
+            out.append(item)
+
+    for st in _steps(src.get("steps")):
+        if st.get("t") not in ("on", "input", "source", "app"):
+            continue
+        e = _ent(st.get("e"))
+        d = _dom(e)
+        if not e or d in ("scene", "script"):
+            continue
+        if d in ("button", "input_button"):
+            if _ent(st.get("offE")):
+                add(["press", st["offE"], None, e])
+        elif d == "remote":
+            if st.get("t") != "on":
+                continue  # an input sent through a remote: the remote itself stays
+            add(["cmd", e, st["offV"], e] if isinstance(st.get("offV"), str) and st["offV"] else ["off", e, None, e])
+        else:
+            add(["off", e, None, e])
+    for e in (src.get("player"), src.get("volume")):
+        if _ent(e):
+            add(["off", e, None, e])
+    return out
+
+
+def _uses(src: dict[str, Any] | None) -> set[str]:
+    """Every device a source uses: what it leaves alone when it takes over from another."""
+    out: set[str] = set()
+    if not src:
+        return out
+    for st in _steps(src.get("steps")):
+        for k in ("e", "via", "offE"):
+            if _ent(st.get(k)):
+                out.add(st[k])
+    for k in ("player", "volume"):
+        if _ent(src.get(k)):
+            out.add(src[k])
+    rem = src.get("remote")
+    if isinstance(rem, dict) and _ent(rem.get("e")):
+        out.add(rem["e"])
+    return out
+
+
+def _power_on(power: Any, legacy: set[str], dev: str, when: str) -> bool:
+    """Does this device go off? when: "tv" (TV off / Room Off) or "sw" (changing to
+    a source that doesn't use it). Default: yes, unless an older config said stay on."""
+    p = power.get(dev) if isinstance(power, dict) else None
+    if isinstance(p, dict) and isinstance(p.get(when), bool):
+        return p[when]
+    return dev not in legacy
+
+
+def _leave_plan(used: list[list[Any]], old: dict[str, Any] | None, new: dict[str, Any] | None, power: Any, legacy: set[str], when: str) -> tuple[list[dict[str, Any]], list[list[Any]]]:
+    """Leaving a source: its "when leaving" steps, then every device switched on
+    since the last TV off that the new source doesn't use goes off, or, when the
+    room keeps it on, its playback is stopped. Returns (steps, what is still on)."""
+    keep = _uses(new)
+    steps = _steps(old.get("exit")) if old else []
+    still: list[list[Any]] = []
+    stopped: set[str] = set()
+    for item in used:
+        if len(item) < 4:
+            item = list(item) + [item[1]]
+        how, e, cmd, dev = item[:4]
+        if dev in keep:
+            still.append(item)
+        elif _power_on(power, legacy, dev, when):
+            steps.append({"t": "_off", "how": how, "e": e, "v": cmd, "dev": dev})
+        else:
+            still.append(item)
+            if _dom(dev) == "media_player" and dev not in stopped:
+                stopped.add(dev)
+                steps.append({"t": "_stop", "e": dev})
+    return steps, still
+
+
+async def _power_step(hass: Any, st: dict[str, Any]) -> str:
+    """The "_off" / "_stop" steps from _leave_plan."""
+    e = _ent(st.get("e"))
+    if not e:
+        return "skip"
+    cur = hass.states.get(e)
+    if st["t"] == "_stop":
+        if cur is None or cur.state not in ("playing", "paused", "buffering"):
+            return "skip"
+        try:
+            await _call(hass, "media_player", "media_stop", {"entity_id": e})
+        except Exception:  # noqa: BLE001 - not every player can stop
+            await _call(hass, "media_player", "media_pause", {"entity_id": e})
+        return "done"
+    how = st.get("how")
+    if how == "press":
+        await _press(hass, e)
+        return "done"
+    if how == "cmd":
+        await _send(hass, e, str(st.get("v")))  # an IR power toggle: we can't know whether it's on
+        return "done"
+    if cur is not None and cur.state in OFF_STATES:
+        return "skip"
+    await _call(hass, "homeassistant", "turn_off", {"entity_id": e})
+    return "done"
+
+
+async def _run(bridge: Any, room: int, src: dict[str, Any], pre: list[dict[str, Any]]) -> None:
+    """pre: leaving the source that was on (its leaving steps, what goes off)."""
     hass = bridge.hass
     w = _w(hass)
-    steps = [s for s in src.get("steps") or [] if isinstance(s, dict)]
+    steps = pre + _steps(src.get("steps"))
     run = {
         "id": int(time.time() * 1000),
         "room": room,
@@ -338,10 +489,6 @@ async def _run(bridge: Any, room: int, src: dict[str, Any]) -> None:
         "fails": 0,
     }
     w.run[bridge.device_id] = run
-    used = w.used.setdefault(bridge.device_id, {}).setdefault(str(room), [])
-    for e in _turned_on(src):
-        if e not in used:
-            used.append(e)
     await async_publish(bridge)
     for i, st in enumerate(steps):
         run["i"] = i
@@ -360,37 +507,6 @@ async def _run(bridge: Any, room: int, src: dict[str, Any]) -> None:
     await async_publish(bridge)
 
 
-def _turned_on(src: dict[str, Any]) -> list[list[Any]]:
-    """What Room Off does, as [how, entity, command] items:
-    a media player / switch a step turned on (or changed) is turned off; a remote
-    is turned off, or sent its "off" command; a button can't be turned off, so its
-    "Room Off presses" button is pressed instead (if one was picked)."""
-    out: list[list[Any]] = []
-
-    def add(item: list[Any]) -> None:
-        if item not in out:
-            out.append(item)
-
-    for st in src.get("steps") or []:
-        if not isinstance(st, dict) or st.get("t") not in ("on", "input", "source", "app") or st.get("off", True) is False:
-            continue
-        e = _ent(st.get("e"))
-        d = _dom(e)
-        if not e or d in ("scene", "script"):
-            continue
-        if d in ("button", "input_button"):
-            if _ent(st.get("offE")):
-                add(["press", st["offE"], None])
-        elif d == "remote":
-            if st.get("t") != "on":
-                continue  # an input sent through a remote: the remote itself stays
-            add(["cmd", e, st["offV"]] if isinstance(st.get("offV"), str) and st["offV"] else ["off", e, None])
-        else:
-            add(["off", e, None])
-    for e in (src.get("player"), src.get("volume")):
-        if _ent(e) and src.get("offAll"):
-            add(["off", e, None])
-    return out
 
 
 async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
@@ -411,28 +527,40 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
         old = w.tasks.pop(bridge.device_id, None)
         if old and not old.done():
             old.cancel()
-        w.tasks[bridge.device_id] = hass.async_create_task(_run(bridge, room, src))
+        key = str(room)
+        cur = w.cur.setdefault(bridge.device_id, {})
+        used = w.used.setdefault(bridge.device_id, {})
+        was = cur.get(key) or w.active.get(bridge.device_id, {}).get(key)
+        if was == src.get("id"):
+            pre, still = [], list(used.get(key, []))
+        else:
+            # changing source: what the old one used and this one doesn't goes off
+            power, legacy = _power(bridge, room)
+            pre, still = _leave_plan(list(used.get(key, [])), _source(bridge, room, was) if was else None, src, power, legacy, "sw")
+        used[key] = still + [x for x in _turned_on(src) if not any(y[:3] == x[:3] for y in still)]
+        cur[key] = src.get("id")
+        w.tasks[bridge.device_id] = hass.async_create_task(_run(bridge, room, src, pre))
         return True
-    active = w.active.get(bridge.device_id, {})
-    src = _source(bridge, room, active.get(str(room)) or v.get("src"))
+    active = w.active.setdefault(bridge.device_id, {})
+    cur = w.cur.setdefault(bridge.device_id, {})
+    src = _source(bridge, room, cur.get(str(room)) or active.get(str(room)) or v.get("src"))
     if action == "watch_off":
         task = w.tasks.pop(bridge.device_id, None)
         if task and not task.done():
             task.cancel()
         offs = list(w.used.get(bridge.device_id, {}).pop(str(room), []))
         if src is not None:
-            offs += [x for x in _turned_on(src) if x not in offs]
-        for how, e, cmd in offs:
+            offs += [x for x in _turned_on(src) if not any(y[:3] == x[:3] for y in offs)]
+        power, legacy = _power(bridge, room)
+        # the source's leaving steps, then everything the room's toggles switch off
+        # with the TV (what stays on has its playback stopped)
+        for st in _leave_plan(offs, src, None, power, legacy, "tv")[0]:
             try:
-                if how == "press":
-                    await _press(hass, e)
-                elif how == "cmd":
-                    await _send(hass, e, cmd)
-                else:
-                    await _call(hass, "homeassistant", "turn_off", {"entity_id": e})
-            except Exception:  # noqa: BLE001
-                _LOGGER.warning("watch: couldn't switch %s off", e, exc_info=True)
+                await run_step(hass, st)
+            except Exception:  # noqa: BLE001 - one device must not stop the rest
+                _LOGGER.warning("watch: TV off step %s %s failed", st.get("t"), st.get("e"), exc_info=True)
         active.pop(str(room), None)
+        cur.pop(str(room), None)
         run = w.run.get(bridge.device_id)
         if run and run.get("room") == room:
             w.run[bridge.device_id] = None
