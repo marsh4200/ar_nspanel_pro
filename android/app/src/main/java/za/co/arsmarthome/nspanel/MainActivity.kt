@@ -456,7 +456,10 @@ class MainActivity : Activity(), SensorEventListener {
     private var shellyHolding = false
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) BacklightGuard.touched(this)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            BacklightGuard.touched(this)
+            S57Wake.touched(this) // S57: a tap brings the screen back even if the page can't
+        }
         if (Shelly.isShelly(this)) {
             val corner = Shelly.CORNER_DP * resources.displayMetrics.density
             val inCorner = ev.pointerCount == 1 && ev.x <= corner && ev.y <= corner
@@ -498,8 +501,9 @@ class MainActivity : Activity(), SensorEventListener {
     fun applyBrightness(level: Float) {
         if (!::blackout.isInitialized) return // S57 still on its "Starting…" screen
         if (::engine.isInitialized && engine.applyBrightness(level)) return // UI shown by another app (Chrome)
+        S57Wake.applied(level)
         val lp = window.attributes
-        lp.screenBrightness = if (level <= 0f) 0.0f else level.coerceIn(0.01f, 1f)
+        lp.screenBrightness = S57Wake.windowLevel(this, level) // S57: "off" = 1 % under the black layer, never 0
         window.attributes = lp
         blackout.visibility = if (level <= 0f) View.VISIBLE else View.GONE
         BacklightGuard.applied(this, level) // Shelly: keep it there (something else writes the backlight)

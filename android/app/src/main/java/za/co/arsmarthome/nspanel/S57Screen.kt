@@ -54,18 +54,29 @@ object S57Screen {
     }
 
     /** Start / resume: hold the screen on (S57 taken over only). */
+    private var reported = false
+
     fun hold(c: Context) {
         val app = c.applicationContext
         if (!active(app)) {
+            if (S57Gate.isS57(app) && !reported) {
+                reported = true
+                Log.w(TAG, "S57 screen: not held, HDL's WallApp is switched on (run \"Use AR app (HDL off)\"): Android's screen_off_timeout can put it to sleep")
+            }
             release(app) // WallApp was switched back on: HDL is in charge again
             return
         }
         holdWake(app)
         if (!canWrite(app)) {
-            Log.w(TAG, "can't change the sleep timer (WRITE_SETTINGS not allowed: run HA's S57 takeover / update again)")
+            Log.w(TAG, "S57 screen: held on, but can't change screen_off_timeout (WRITE_SETTINGS not allowed: run HA's S57 takeover / update again)")
             return
         }
         enforce(app)
+        if (!reported) {
+            reported = true
+            val t = try { Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 0) } catch (e: Exception) { -1 }
+            Log.i(TAG, "S57 screen: held on, screen_off_timeout=$t (never = ${Int.MAX_VALUE})")
+        }
         if (obs != null) return
         val o = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {

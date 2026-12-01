@@ -80,6 +80,14 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## HDL S57: a tap always brings the screen back (6.0.4)
+
+- On the S57 the screen could go black and stay black ("deep sleep"), with the panel still on, until a reboot. When the screen is off (screensaver Off, night screen-off or Home Assistant's screen off), it is the panel page that wakes on a tap, and if the page was stuck nothing turned the screen back on.
+- Now the app checks natively: if a tap hasn't brought the screen back within 3 s, the app turns the brightness back up itself and reloads the panel page. If the page still doesn't start within 15 s, the app restarts its screen.
+- "Off" on the S57 now holds the backlight at 1 % under the black layer, not 0 (0 can switch the backlight off in a way it doesn't always come back from). It still looks black.
+- The S57 logs whether its screen is held on and Android's sleep timer is off. Each rescue is logged too. Home Assistant's Boot check shows both under "screen / brightness".
+- S57 only (when the panel UI runs in its WebView 106). New APK: install ar-nspanel-pro-legacy-6.0.4.apk. Every other panel is unchanged.
+
 ## Lighter page animations (6.0.1)
 
 - Page animations are now light on the panel: only the arriving page moves, as one piece, for about a quarter of a second. The page you leave goes at once, the lights, camera tiles and home buttons no longer come in one by one, and the moves are short (a few dozen pixels, or a slight zoom).
