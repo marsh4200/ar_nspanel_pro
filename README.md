@@ -80,6 +80,13 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## First tap after the panel has slept (6.0.7)
+
+- After the panel had been asleep for a while, the first tap after waking it (say on Lights) could lag, or need a second tap. While it sleeps, Home Assistant's changes are kept for later; on waking the home page was drawn fresh, and then drawn a second time for those saved changes, 300 ms later on the Shelly and other slow panels, right when the finger reached the button. The tap waited for that redraw, or was lost when its button was swapped for a new one.
+- Now the page is drawn once on waking, with everything up to date, and no redraw follows it.
+- And on every panel, a page is never redrawn under a finger: while a finger is down, or for a moment after a tap, Home Assistant's updates wait (they show straight after).
+- Panel screen only (panel UI 6.0.7): no new APK.
+
 ## Page animations are back to full (6.0.6)
 
 - 6.0.1 made the animations so light that Glide, Depth, Iris and Rise all looked the same: a short fade with a few dozen pixels of movement. Now each one is its own move again, and both pages move (the page you leave as well as the one that arrives), over about half a second.

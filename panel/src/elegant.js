@@ -3991,6 +3991,16 @@ export function buildElegant(cfg, ctx, skin) {
   let updTimer = null;
   let hasPending = false;
   const pendKeys = new Set();
+  // A redraw rebuilds the page's buttons, so it never lands under a finger: while a
+  // finger is down, or just after a tap (its click comes after the finger lifts),
+  // redraws wait. A tap that lands as a redraw starts would otherwise wait for it, or
+  // be lost when its button is swapped for a new one.
+  let fingerDown = false, fingerDownAt = 0, fingerUpAt = 0;
+  document.addEventListener("pointerdown", () => { fingerDown = true; fingerDownAt = Date.now(); }, true);
+  const fingerUp = () => { fingerDown = false; fingerUpAt = Date.now(); };
+  document.addEventListener("pointerup", fingerUp, true);
+  document.addEventListener("pointercancel", fingerUp, true);
+  const tapBusy = () => (fingerDown && Date.now() - fingerDownAt < 3000) || Date.now() - fingerUpAt < 350;
   fit();
   applyRoom(roomIdx, rsStartWhole);
   go("home");
@@ -4013,7 +4023,8 @@ export function buildElegant(cfg, ctx, skin) {
         pendKeys.add(key);
         if (!hasPending) {
           hasPending = true;
-          requestAnimationFrame(() => {
+          requestAnimationFrame(function run() {
+            if (tapBusy()) return void setTimeout(run, 120);
             hasPending = false;
             const ks = Array.from(pendKeys);
             pendKeys.clear();
@@ -4028,7 +4039,11 @@ export function buildElegant(cfg, ctx, skin) {
       // Source 7 (slow chip): a busy house sends bursts of updates, so redraw once per batch
       pendKeys.add(key);
       if (updTimer) return;
-      updTimer = setTimeout(() => {
+      updTimer = setTimeout(function run() {
+        if (tapBusy()) {
+          updTimer = setTimeout(run, 120);
+          return;
+        }
         updTimer = null;
         const ks = Array.from(pendKeys);
         pendKeys.clear();
@@ -4058,8 +4073,14 @@ export function buildElegant(cfg, ctx, skin) {
       tick = setInterval(() => {
         if (window.__arHidden && window.__arHidden()) return; // under the screensaver: nobody sees it
         chrome();
-        if (current === "home") pages.home.render();
+        if (current === "home" && !tapBusy()) pages.home.render();
       }, 20000);
+      // what was queued meanwhile (e.g. all the changes while asleep) is in the
+      // render below: don't redraw the page again just after it (on waking, that
+      // second redraw landed just as the first tap did)
+      pendKeys.clear();
+      clearTimeout(updTimer);
+      updTimer = null;
       go(current);
     },
     onHide() {
