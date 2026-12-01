@@ -13,7 +13,11 @@ Each room can have Watch sources (``device.elegant.rooms[i].rsWatch``)::
                {"t": "input", "e": "button.tv_hdmi_1"},                           # a button
                {"t": "on", "e": "button.tv_power_on", "offE": "button.tv_power_off"},
                {"t": "press", "e": "button.soundbar_movie"},
-               {"t": "action", "v": "light.turn_on", "e": "light.x", "d": {"brightness_pct": 20}}],
+               {"t": "action", "v": "light.turn_on", "e": "light.x", "d": {"brightness_pct": 20}},
+               {"t": "input", "e": "media_player.amp", "v": "Aux", "via": "select.amp_input"},  # the amp's input selector
+               {"t": "cmd", "e": "media_player.shield", "v": "input keyevent 3", "label": "Home"},  # ADB
+               {"t": "cmd", "e": "remote.broadlink", "v": "tv/hdmi1"},                     # Broadlink device/command
+               {"t": "vol", "e": "media_player.amp", "m": "set", "n": 30}],               # set|up|down|mute|unmute
      "remote": {"e": "remote.apple_tv", "kind": "appletv"},
      "player": "media_player.apple_tv", "volume": "media_player.denon"}
 
@@ -115,6 +119,21 @@ def _dom(e: str | None) -> str:
     return e.split(".", 1)[0] if e else ""
 
 
+VOL_MODES = ("set", "up", "down", "mute", "unmute")
+
+
+async def _send(hass: Any, e: str, v: str) -> None:
+    """A command picked for a device: ADB shell command for an ADB media player,
+    device/command for a Broadlink, otherwise remote.send_command."""
+    if _dom(e) == "media_player":
+        await _call(hass, "androidtv", "adb_command", {"entity_id": e, "command": v})
+    elif "/" in v and _platform(hass, e) == "broadlink":
+        dev, cmd = v.split("/", 1)
+        await _call(hass, "remote", "send_command", {"entity_id": e, "device": dev, "command": cmd})
+    else:
+        await _call(hass, "remote", "send_command", {"entity_id": e, "command": v})
+
+
 async def _press(hass: Any, e: str) -> None:
     """button.* and input_button.* are pressed, never turned on / off."""
     await _call(hass, "input_button" if _dom(e) == "input_button" else "button", "press", {"entity_id": e})
@@ -165,7 +184,14 @@ def step_label(hass: Any, st: dict[str, Any]) -> list[str]:
     if t == "wait":
         return ["Waiting " + str(st.get("s") or 0) + " s", ""]
     if t == "cmd":
-        return ["Sending " + str(v or "?"), n]
+        return ["Sending " + str(st.get("label") or v or "?"), n]
+    if t == "vol":
+        m, k = st.get("m") or "set", st.get("n")
+        if m == "set":
+            return ["Volume to " + str(int(k if isinstance(k, (int, float)) else 30)) + "%", n]
+        if m in ("up", "down"):
+            return ["Volume " + m + " " + str(int(k if isinstance(k, (int, float)) else 1)), n]
+        return ["Muting " + n if m == "mute" else "Unmuting " + n, ""]
     return [str(st.get("label") or v or "Action"), n]
 
 
@@ -201,16 +227,36 @@ async def run_step(hass: Any, st: dict[str, Any]) -> str:
     if t == "on" and d == "remote":
         if isinstance(v, str) and v:
             # an IR / RF remote: send its power command (we can't know whether the TV is on)
-            await _call(hass, "remote", "send_command", {"entity_id": e, "command": v})
+            await _send(hass, e, v)
             return "done"
         if cur is not None and cur.state not in OFF_STATES:
             return "skip"
         await _call(hass, "remote", "turn_on", {"entity_id": e})
         return "done"
+    via = _ent(st.get("via"))
+    if t in ("input", "source", "app") and via and _dom(via) == "select":
+        # the device's own input selector (many amps / receivers keep inputs there)
+        if not isinstance(v, str) or not v:
+            raise ValueError("no input picked")
+        sel = hass.states.get(via)
+        if sel is not None and sel.state == v:
+            return "skip"
+        if e and d == "media_player" and cur is not None and cur.state in OFF_STATES:
+            await _call(hass, "homeassistant", "turn_on", {"entity_id": e})
+            await _wait_on(hass, e)
+        await _call(hass, "select", "select_option", {"entity_id": via, "option": v})
+        return "done"
     if t in ("input", "source", "app") and d == "remote":
         if not isinstance(v, str) or not v:
             raise ValueError("no command picked")
-        await _call(hass, "remote", "send_command", {"entity_id": e, "command": v})
+        acts = cur.attributes.get("activity_list") if cur is not None else None
+        if isinstance(acts, list) and v in acts:
+            # one of the remote's own apps / activities (picked from its list)
+            if cur.attributes.get("current_activity") == v and cur.state not in OFF_STATES:
+                return "skip"
+            await _call(hass, "remote", "turn_on", {"entity_id": e, "activity": v})
+            return "done"
+        await _send(hass, e, v)
         return "done"
     if t == "on":
         if not e:
@@ -242,7 +288,28 @@ async def run_step(hass: Any, st: dict[str, Any]) -> str:
     if t == "cmd":
         if not e or not v:
             raise ValueError("no remote / command picked")
-        await _call(hass, "remote", "send_command", {"entity_id": e, "command": v})
+        await _send(hass, e, str(v))
+        return "done"
+    if t == "vol":
+        if not e:
+            raise ValueError("no media player picked")
+        m, k = st.get("m") or "set", st.get("n")
+        if m not in VOL_MODES:
+            raise ValueError(f"unknown volume change {m!r}")
+        if m in ("mute", "unmute"):
+            await _call(hass, "media_player", "volume_mute", {"entity_id": e, "is_volume_muted": m == "mute"})
+            return "done"
+        if cur is not None and cur.state in OFF_STATES:
+            await _call(hass, "homeassistant", "turn_on", {"entity_id": e})
+            await _wait_on(hass, e)
+        if m == "set":
+            pct = max(0.0, min(100.0, float(k if isinstance(k, (int, float)) else 30)))
+            await _call(hass, "media_player", "volume_set", {"entity_id": e, "volume_level": round(pct / 100, 2)})
+            return "done"
+        for i in range(max(1, min(20, int(k if isinstance(k, (int, float)) else 1)))):
+            if i:
+                await asyncio.sleep(0.2)
+            await _call(hass, "media_player", "volume_" + m, {"entity_id": e})
         return "done"
     if t == "action":
         if not isinstance(v, str) or "." not in v:
@@ -360,7 +427,7 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
                 if how == "press":
                     await _press(hass, e)
                 elif how == "cmd":
-                    await _call(hass, "remote", "send_command", {"entity_id": e, "command": cmd})
+                    await _send(hass, e, cmd)
                 else:
                     await _call(hass, "homeassistant", "turn_off", {"entity_id": e})
             except Exception:  # noqa: BLE001

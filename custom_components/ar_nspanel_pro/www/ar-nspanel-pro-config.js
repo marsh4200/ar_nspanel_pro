@@ -9869,16 +9869,33 @@ const RS_STEP_TYPES = [
   ["app", "Open app", ["media_player", "remote", "button", "input_button"]],
   ["press", "Press a button", ["button", "input_button"]],
   ["scene", "Run a scene / script", ["scene", "script"]],
-  ["cmd", "Send remote command", ["remote"]],
+  ["cmd", "Send remote command", ["remote", "media_player"]],
+  ["vol", "Set volume", ["media_player"]],
   ["wait", "Wait", []],
   ["action", "Other Home Assistant action", null]
 ];
 const RS_DOM_NAME = (id) => ({ media_player: "media player", remote: "remote", button: "button", input_button: "button", switch: "switch", light: "light", input_boolean: "toggle", scene: "scene", script: "script" })[String(id).split(".")[0]] || String(id).split(".")[0];
 const RS_REMOTE_KINDS = [["appletv", "Apple TV"], ["androidtv", "Android / Google TV"], ["roku", "Roku"], ["ir", "IR blaster (Broadlink etc.)"]];
+// What a step can pick for its device (inputs, apps, remote / ADB keys, Broadlink
+// codes): Home Assistant reads it (ar_nspanel_pro/step_options), once per device
+// and kind while the editor is open
+const RS_OPTS = {}, RS_OPTS_POKE = new Set();
+const rsStepOpts = (h, e, kind) => {
+  const k = kind + "|" + e;
+  if (RS_OPTS[k]) return RS_OPTS[k];
+  RS_OPTS[k] = { loading: !0, opts: [] };
+  h.callWS({ type: "ar_nspanel_pro/step_options", entity_id: e, kind })
+    .then((r) => { RS_OPTS[k] = { opts: (r && r.opts) || [], note: (r && r.note) || "" }; }, () => { RS_OPTS[k] = { opts: [], note: "Couldn't read that device: type it." }; })
+    .then(() => RS_OPTS_POKE.forEach((f) => f()));
+  return RS_OPTS[k];
+};
+const rsVolLabel = (m, n) => m === "mute" ? "Mute" : m === "unmute" ? "Unmute" : m === "set" ? "Volume to " + (n == null ? 30 : n) + "%" : "Volume " + m + " " + (n == null ? 2 : n);
 const rsWid = (name) => (String(name || "source").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "source") + "-" + Math.random().toString(36).slice(2, 6);
 function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: move, first, last, fname: fn }) {
   const [open, setOpen] = M.useState(!s.name);
   const [busy, setBusy] = M.useState(!1), [err, setErr] = M.useState(""), [cut, setCut] = M.useState(!0);
+  const [typed, setTyped] = M.useState({}), [, poke] = M.useState(0);
+  M.useEffect(() => { const f = () => poke((x) => x + 1); RS_OPTS_POKE.add(f); return () => { RS_OPTS_POKE.delete(f); }; }, []);
   const states = (h && h.states) || {};
   const ids = (doms) => Object.keys(states).filter((id) => !doms || doms.includes(id.split(".")[0])).sort((x, y) => fn(x).localeCompare(fn(y)));
   const steps = Array.isArray(s.steps) ? s.steps : [];
@@ -9901,9 +9918,32 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
     val && !states[val] && /* @__PURE__ */ a.jsx("option", { value: val, children: val }),
     ids(doms).map((id) => /* @__PURE__ */ a.jsx("option", { value: id, children: fn(id) + (doms && doms.length > 1 ? "  · " + RS_DOM_NAME(id) : "") }, id))
   ] });
-  const srcList = (e) => {
-    const l = e && states[e] && states[e].attributes && states[e].attributes.source_list;
-    return Array.isArray(l) ? l : [];
+  // a step's value as a drop-down of what its device offers ("Something else" types it)
+  const valSel = (st, i, kind, field, ph) => {
+    const cur = st[field] || "", tk = i + ":" + field, style = { flex: "0 1 170px", minWidth: 0 };
+    if (!st.e) return null;
+    const r = rsStepOpts(h, st.e, kind), opts = r.opts || [];
+    if (r.loading) return /* @__PURE__ */ a.jsx("span", { className: "hint", children: "Reading the list…" });
+    const typedIn = (m) => setStep(i, field === "v" ? { v: m.target.value || void 0, via: void 0, label: void 0 } : { [field]: m.target.value || void 0 });
+    if (!opts.length || typed[tk]) return [
+      /* @__PURE__ */ a.jsx("input", { className: "inp", style, placeholder: ph.replace(/…$/, ""), value: cur, onChange: typedIn }, "in"),
+      opts.length ? /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, title: "Back to the list", onClick: () => setTyped({ ...typed, [tk]: !1 }), children: "List" }, "ls") : null
+    ];
+    return /* @__PURE__ */ a.jsxs("select", { className: "inp", style, value: cur, onChange: (m) => {
+      const val = m.target.value;
+      if (val === "__type") return setTyped({ ...typed, [tk]: !0 });
+      const o = opts.filter((x) => x.v === val)[0];
+      setStep(i, field === "v" ? { v: val || void 0, via: (o && o.via) || void 0, label: o && o.l && o.l !== o.v ? o.l : void 0 } : { [field]: val || void 0 });
+    }, children: [
+      /* @__PURE__ */ a.jsx("option", { value: "", children: ph }, ""),
+      cur && !opts.some((o) => o.v === cur) && /* @__PURE__ */ a.jsx("option", { value: cur, children: cur + " (not in the list now)" }, "cur"),
+      ...opts.map((o) => /* @__PURE__ */ a.jsx("option", { value: o.v, children: o.l || o.v }, o.v)),
+      /* @__PURE__ */ a.jsx("option", { value: "__type", children: "Something else (type it)…" }, "__type")
+    ] });
+  };
+  const noteOf = (st, kind) => {
+    const r = st.e && RS_OPTS[kind + "|" + st.e];
+    return r && r.note ? /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%", paddingLeft: 30, marginTop: -2 }, children: r.note }) : null;
   };
   const box = { border: "1px solid var(--divider, rgba(127,127,127,.25))", borderRadius: 12, padding: "10px 12px", marginTop: 10, background: "var(--surface, rgba(255,255,255,.03))" };
   const row = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" };
@@ -9916,10 +9956,10 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
       /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "1 1 160px", minWidth: 0 }, placeholder: "Name on the panel, e.g. Netflix", value: s.name || "", onChange: (m) => set({ ...s, name: m.target.value }) }),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: first, title: "Move up", onClick: () => move(-1), children: "↑" }),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: last, title: "Move down", onClick: () => move(1), children: "↓" }),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => setOpen(!open), children: open ? "Done" : "Edit" }),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, onClick: () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); }, children: open ? "Done" : "Edit" }),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: del, children: "Remove" })
     ] }),
-    !open && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 6 }, children: steps.length ? steps.map((x) => (RS_STEP_TYPES.filter((q) => q[0] === x.t)[0] || [0, "Step"])[1] + (x.e ? " " + fn(x.e) : "") + (x.v ? " → " + x.v : "") + (x.t === "wait" ? " " + (x.s || 0) + " s" : "")).join(" · ") : "No steps yet" }),
+    !open && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginTop: 6 }, children: steps.length ? steps.map((x) => (RS_STEP_TYPES.filter((q) => q[0] === x.t)[0] || [0, "Step"])[1] + (x.e ? " " + fn(x.e) : "") + (x.label || x.v ? " → " + (x.label || x.v) : "") + (x.t === "wait" ? " " + (x.s || 0) + " s" : "")).join(" · ") : "No steps yet" }),
     open && /* @__PURE__ */ a.jsxs("div", { style: { marginTop: 10 }, children: [
       /* @__PURE__ */ a.jsxs("div", { style: { ...row, fontSize: 13 }, children: [
         /* @__PURE__ */ a.jsxs("label", { className: "btn ghost", style: { position: "relative", overflow: "hidden" }, children: [
@@ -9934,19 +9974,17 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
       /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Each step can use a media player, a remote (sends a command, e.g. an IR blaster) or a button (pressed). Steps that are already done (TV on, already on HDMI 1) are skipped, so changing source only changes what's different. Room Off switches off every device a step turned on; for a remote you can give its off command, for a button pick the button that switches it off." }),
       steps.map((st, i) => {
         const ty = RS_STEP_TYPES.filter((q) => q[0] === st.t)[0] || RS_STEP_TYPES[0];
-        const opts = srcList(st.e);
         return /* @__PURE__ */ a.jsxs("div", { style: { ...row, padding: "6px 0", borderTop: i ? "1px solid var(--divider, rgba(127,127,127,.2))" : "none" }, children: [
           /* @__PURE__ */ a.jsx("span", { style: { width: 22, height: 22, borderRadius: 11, display: "grid", placeItems: "center", fontSize: 12, background: "var(--surface2, rgba(255,255,255,.08))", flex: "none" }, children: i + 1 }),
-          /* @__PURE__ */ a.jsx("select", { className: "inp", style: { flex: "0 1 200px", minWidth: 0 }, value: ty[0], onChange: (m) => setStep(i, { t: m.target.value, v: void 0, s: m.target.value === "wait" ? 3 : void 0 }), children: RS_STEP_TYPES.map((q) => /* @__PURE__ */ a.jsx("option", { value: q[0], children: q[1] }, q[0])) }),
-          ty[0] !== "wait" && entSel(st.e, ty[2], (v) => setStep(i, { e: v }), ty[0] === "action" ? "Device (optional)" : void 0),
-          ["input", "source", "app"].includes(ty[0]) && /^remote\./.test(st.e || "") && /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "0 1 170px", minWidth: 0 }, placeholder: ty[0] === "app" ? "Remote command, e.g. netflix" : "Remote command, e.g. HDMI1", value: st.v || "", onChange: (m) => setStep(i, { v: m.target.value || void 0 }) }),
-          ["input", "source", "app"].includes(ty[0]) && !/^(remote|button|input_button)\./.test(st.e || "") && (opts.length ? /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { flex: "0 1 170px", minWidth: 0 }, value: st.v || "", onChange: (m) => setStep(i, { v: m.target.value || void 0 }), children: [
-            /* @__PURE__ */ a.jsx("option", { value: "", children: ty[0] === "app" ? "Pick the app" : "Pick the input" }),
-            st.v && !opts.includes(st.v) && /* @__PURE__ */ a.jsx("option", { value: st.v, children: st.v }),
-            opts.map((o) => /* @__PURE__ */ a.jsx("option", { value: o, children: o }, o))
-          ] }) : /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "0 1 170px", minWidth: 0 }, placeholder: ty[0] === "app" ? "App name, e.g. Netflix" : "Input, e.g. HDMI 1", value: st.v || "", onChange: (m) => setStep(i, { v: m.target.value || void 0 }) })),
-          ty[0] === "cmd" && /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "0 1 170px", minWidth: 0 }, placeholder: "Command, e.g. power", value: st.v || "", onChange: (m) => setStep(i, { v: m.target.value || void 0 }) }),
-          ty[0] === "wait" && /* @__PURE__ */ a.jsxs("label", { style: { fontSize: 13, display: "flex", alignItems: "center", gap: 6 }, children: [/* @__PURE__ */ a.jsx("input", { className: "inp", type: "number", min: 1, max: 30, style: { width: 70 }, value: st.s || 3, onChange: (m) => setStep(i, { s: Math.max(1, Math.min(30, Number(m.target.value) || 1)) }) }), "seconds (a TV that needs time before it takes an input)"] }),
+          /* @__PURE__ */ a.jsx("select", { className: "inp", style: { flex: "0 1 200px", minWidth: 0 }, value: ty[0], onChange: (m) => { const t = m.target.value; setStep(i, { t, v: void 0, via: void 0, label: t === "vol" ? rsVolLabel("set", 30) : void 0, s: t === "wait" ? 3 : void 0, m: t === "vol" ? "set" : void 0, n: t === "vol" ? 30 : void 0, e: t === "wait" || (t === "vol" && !/^media_player\./.test(st.e || "")) ? void 0 : st.e }); }, children: RS_STEP_TYPES.map((q) => /* @__PURE__ */ a.jsx("option", { value: q[0], children: q[1] }, q[0])) }),
+          ty[0] !== "wait" && entSel(st.e, ty[2], (v) => setStep(i, ["input", "source", "app", "cmd"].includes(ty[0]) ? { e: v, v: void 0, via: void 0, label: void 0 } : ty[0] === "on" ? { e: v, v: void 0, offV: void 0 } : { e: v }), ty[0] === "action" ? "Device (optional)" : void 0),
+          ["input", "source", "app"].includes(ty[0]) && !/^(button|input_button)\./.test(st.e || "") && valSel(st, i, ty[0] === "app" ? "app" : "input", "v", ty[0] === "app" ? "Pick the app…" : "Pick the input…"),
+          ["input", "source", "app"].includes(ty[0]) && !/^(button|input_button)\./.test(st.e || "") && noteOf(st, ty[0] === "app" ? "app" : "input"),
+          ty[0] === "cmd" && valSel(st, i, "cmd", "v", "Pick the command…"),
+          ty[0] === "cmd" && noteOf(st, "cmd"),
+          ty[0] === "vol" && st.e && /* @__PURE__ */ a.jsxs("select", { className: "inp", style: { flex: "0 1 120px", minWidth: 0 }, value: st.m || "set", onChange: (m) => { const md = m.target.value, n = md === "set" ? 30 : md === "up" || md === "down" ? 2 : void 0; setStep(i, { m: md, n, label: rsVolLabel(md, n) }); }, children: [["set", "Set to"], ["up", "Up by"], ["down", "Down by"], ["mute", "Mute"], ["unmute", "Unmute"]].map((o) => /* @__PURE__ */ a.jsx("option", { value: o[0], children: o[1] }, o[0])) }),
+          ty[0] === "vol" && st.e && ["set", "up", "down"].includes(st.m || "set") && /* @__PURE__ */ a.jsx("select", { className: "inp", style: { flex: "0 1 110px", minWidth: 0 }, value: String(st.n == null ? ((st.m || "set") === "set" ? 30 : 2) : st.n), onChange: (m) => { const n = Number(m.target.value); setStep(i, { n, label: rsVolLabel(st.m || "set", n) }); }, children: ((st.m || "set") === "set" ? Array.from({ length: 21 }, (_, k) => [k * 5, k * 5 + "%"]) : Array.from({ length: 10 }, (_, k) => [k + 1, k + 1 + (k ? " steps" : " step")])).map((o) => /* @__PURE__ */ a.jsx("option", { value: String(o[0]), children: o[1] }, o[0])) }),
+          ty[0] === "wait" && /* @__PURE__ */ a.jsxs("label", { style: { fontSize: 13, display: "flex", alignItems: "center", gap: 6 }, children: [/* @__PURE__ */ a.jsx("select", { className: "inp", style: { width: 120 }, value: String(st.s || 3), onChange: (m) => setStep(i, { s: Number(m.target.value) }), children: [...new Set([1, 2, 3, 4, 5, 8, 10, 15, 20, 30, Number(st.s || 3)])].sort((x, y) => x - y).map((n) => /* @__PURE__ */ a.jsx("option", { value: String(n), children: n + (n === 1 ? " second" : " seconds") }, n)) }), "a TV that needs time before it takes an input"] }),
           ty[0] === "action" && /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "0 1 190px", minWidth: 0 }, placeholder: "Action, e.g. light.turn_on", value: st.v || "", onChange: (m) => setStep(i, { v: m.target.value.trim() || void 0 }) }),
           ty[0] === "action" && /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "1 1 200px", minWidth: 0 }, placeholder: 'Data (optional), e.g. {"brightness_pct": 20}', defaultValue: st.d ? JSON.stringify(st.d) : "", onBlur: (m) => {
             const t = m.target.value.trim();
@@ -9958,9 +9996,10 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
               m.target.style.borderColor = "#ff8f80";
             }
           } }),
-          ty[0] === "on" && /^remote\./.test(st.e || "") && /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "0 1 150px", minWidth: 0 }, placeholder: "Command, e.g. power", title: "For an IR / RF remote: the command that switches the TV on. Leave empty to turn the remote (hub / activity) on.", value: st.v || "", onChange: (m) => setStep(i, { v: m.target.value || void 0 }) }),
+          ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "v", "On command (none: turn the remote on)"),
           ty[0] === "on" && /* @__PURE__ */ a.jsxs("label", { style: { fontSize: 12.5, display: "flex", alignItems: "center", gap: 4 }, title: "Untick for something that should stay on after Room Off", children: [/* @__PURE__ */ a.jsx("input", { type: "checkbox", checked: st.off !== !1, onChange: (m) => setStep(i, { off: m.target.checked ? void 0 : !1 }) }), "off on Room Off"] }),
-          ty[0] === "on" && st.off !== !1 && /^remote\./.test(st.e || "") && /* @__PURE__ */ a.jsx("input", { className: "inp", style: { flex: "0 1 150px", minWidth: 0 }, placeholder: "Off command, e.g. power", title: "What Room Off sends to this remote. Empty = turn the remote off.", value: st.offV || "", onChange: (m) => setStep(i, { offV: m.target.value || void 0 }) }),
+          ty[0] === "on" && st.off !== !1 && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "offV", "Room Off command (none: turn the remote off)"),
+          ty[0] === "on" && /^remote\./.test(st.e || "") && noteOf(st, "cmd"),
           ty[0] === "on" && st.off !== !1 && /^(input_)?button\./.test(st.e || "") && entSel(st.offE, ["button", "input_button"], (v) => setStep(i, { offE: v }), "Room Off presses (pick the off button)"),
           /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: !i, onClick: () => setSteps(steps.map((x, k) => (k === i - 1 ? steps[i] : k === i ? steps[i - 1] : x))), children: "↑" }),
           /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setSteps(steps.filter((x, k) => k !== i)), children: "✕" })
