@@ -80,6 +80,24 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## TDX: no more "frozen" first tap after it sits idle (6.0.10)
+
+After the panel sat untouched for a while, the first tap (Lights, say) showed nothing for
+up to a second, or a second tap was needed. Two causes, both from the page animations:
+
+- The page you open stays invisible until its first frame is drawn, and only then
+  animates. After idle a Rockchip panel's GPU has clocked down and Chrome has dropped its
+  cached tiles and pictures, so that first frame was slow and the screen looked frozen; a
+  second tap meanwhile landed on the invisible page. Now a page is never kept hidden for
+  more than 0.2 s: if the frame is late, or building the page already took that long, the
+  page simply appears without the animation. Every other tap still animates.
+- The TDX is the same RK3566 chip as the HDL Source 10, but wasn't recognised as one (its
+  model is `TDX_0XXE`), so it missed the Source 10's GPU-safe drawing (no glow filters,
+  reflections or lit arcs) and animated both pages at once. It is now recognised from its
+  model / build, and on RK3566 panels only the page opening or closing moves.
+
+The browser console shows `[speed] <page> page N ms` for every page opened, to check.
+
 ## A tidier Dashboard setup page (6.0.9)
 
 - **One layout** instead of "Easy setup" and "All settings": five sections across the top, **Style, Rooms, Whole house, Look, Panel behaviour**, and a **Save and push** bar that stays in view (it says when something isn't on the panel yet, and warns about a device in two rooms or missing from Home Assistant).

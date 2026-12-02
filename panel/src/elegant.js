@@ -230,7 +230,19 @@ export function buildElegant(cfg, ctx, skin) {
   // Rockchip RK3566 (HDL Source 10): its Mali GPU driver can fault on the
   // frosted-glass blur and take the whole panel down (kernel panic, reboot).
   // There the glass is drawn without the blur and lamps without glow filters.
-  const GSAFE = !LITE && /RK356[68]/i.test(navigator.userAgent || "");
+  // The TDX panel is the same RK3566 / Mali-G52, but its model ("TDX_0XXE") and
+  // build ("TDX_024Ev3_LVDS_…") don't say so, so it was missed and drew every
+  // glow filter, reflection and lit-arc at 1920x1080 inside the page animation.
+  let RK356 = /RK356[68]/i.test(navigator.userAgent || "");
+  if (!RK356) {
+    try {
+      const di = native.deviceInfo() || {};
+      RK356 = /\bTDX_/i.test(di.model || "") || /^TDX_/i.test(di.fwVersion || "");
+    } catch (e) {
+      /* not in the app: keep false */
+    }
+  }
+  const GSAFE = !LITE && RK356;
   // HDL S57 (Allwinner A64, Mali-400): the look stays, but a busy house's updates
   // are redrawn once per batch (as on the Source 7), not up to every frame
   const S57 = /sc3859q/i.test(navigator.userAgent || "");
@@ -3660,7 +3672,7 @@ export function buildElegant(cfg, ctx, skin) {
       n.style.webkitTransformOrigin = n.style.transformOrigin = "";
     });
     PA_MODES.forEach((m) => root.classList.remove("pa-" + m));
-    root.classList.remove("pa-back");
+    root.classList.remove("pa-back", "pa-one");
   }
   function paDone() {
     paClear();
@@ -3669,16 +3681,28 @@ export function buildElegant(cfg, ctx, skin) {
       if (current === "cameras") placeRtsp();
     }
   }
-  // before the page is shown: keep it hidden for the one frame until animPage runs
+  // The arriving page is invisible (pa-pre) until its first frame. After the panel has
+  // sat idle, Rockchip panels (TDX, Source 10) take up to a second for that frame: the GPU
+  // has clocked down and Chrome has dropped its cached tiles and decoded pictures. That
+  // was the "frozen" tap: nothing on screen, and a second tap landed on the invisible page.
+  // So: never keep a page hidden longer than PA_WAIT, and skip the animation when the
+  // first frame is that late - the page just appears, as before page animations.
+  const PA_WAIT = 200;
+  let paWaitT = 0;
   function paPrepare(mode, to) {
     paRun++;
+    clearTimeout(paWaitT);
     paClear();
     paBusy = false;
     if (PA_MODES.indexOf(mode) >= 0) pages[to].el.classList.add("pa-pre");
   }
-  function animPage(mode, from, to) {
+  function animPage(mode, from, to, t0) {
     const pin = pages[to].el;
     if (PA_MODES.indexOf(mode) < 0) return paDone();
+    const now = () => (window.performance ? performance.now() : Date.now());
+    if (t0 == null) t0 = now();
+    // building the page already took too long: no animation on top of that
+    if (now() - t0 > PA_WAIT) return paDone();
     const back = to === "home";
     // both pages move: the one you leave (pa-out) and the one that arrives (pa-in)
     const pout = pages[from] ? pages[from].el : null;
@@ -3696,8 +3720,17 @@ export function buildElegant(cfg, ctx, skin) {
     }
     paBusy = true;
     const run = paRun;
+    // the frame hasn't come in time (GPU waking up): show the page now, no animation
+    paWaitT = setTimeout(() => {
+      if (run === paRun) paDone();
+    }, Math.max(0, PA_WAIT - (now() - t0)));
     nextFrame(() => {
       if (run !== paRun) return; // another page was opened meanwhile
+      clearTimeout(paWaitT);
+      if (now() - t0 > PA_WAIT) return paDone();
+      // RK3566 (TDX, Source 10): only one page moves (the one opening or closing), so
+      // the GPU draws one full-screen layer per frame, not two
+      if (GSAFE) root.classList.add("pa-one");
       root.classList.add("pa-" + mode);
       if (back) root.classList.add("pa-back");
       if (pout && pout !== pin) pout.classList.add("pa-out");
@@ -3736,7 +3769,7 @@ export function buildElegant(cfg, ctx, skin) {
     Array.prototype.forEach.call(dock.children, (b) => b.classList.toggle("on", b.getAttribute("data-go") === k));
     title.textContent = k === "home" ? "Home" : RX ? RX.title(k) : (CATS.filter((c) => c.key === k)[0] || {}).title;
     pages[k].render();
-    animPage(paMode, prevPage, k);
+    animPage(paMode, prevPage, k, goT0);
     speedPaint(goT0, (ms) => {
       SPD.page = { name: title.textContent, ms, at: Date.now() };
       if (window.console) console.log("[speed] " + title.textContent + " page " + ms + " ms");

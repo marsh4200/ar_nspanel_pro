@@ -2388,6 +2388,10 @@ html.ar-s57.ar-asleep #pages *,html.ar-s57.ar-asleep #pages *::before,html.ar-s5
 .el-root.skin-residence .el-page.pa-out{visibility:visible;opacity:1;pointer-events:none;z-index:1;-webkit-animation-duration:.44s;animation-duration:.44s}
 /* going back, the page that closes stays above home */
 .el-root.skin-residence.pa-back .el-page.pa-out{z-index:3;-webkit-animation-duration:.46s;animation-duration:.46s}
+/* RK3566 (TDX, Source 10; elegant.js "pa-one"): one moving page. Opening a page, the
+   one you leave goes at once; going back, home is simply there under the closing page */
+.el-root.skin-residence.pa-one:not(.pa-back) .el-page.pa-out{-webkit-animation:none;animation:none;visibility:hidden;opacity:0;will-change:auto}
+.el-root.skin-residence.pa-one.pa-back .el-page.pa-in{-webkit-animation:none!important;animation:none!important;opacity:1;-webkit-transform:none;transform:none;will-change:auto}
 .el-root.skin-residence.pa-glide .el-page.pa-in{-webkit-animation-name:paGlideIn;animation-name:paGlideIn}
 .el-root.skin-residence.pa-glide .el-page.pa-out{-webkit-animation-name:paGlideOut;animation-name:paGlideOut}
 .el-root.skin-residence.pa-glide.pa-back .el-page.pa-in{-webkit-animation-name:paGlideBackIn;animation-name:paGlideBackIn}
