@@ -41,7 +41,8 @@ PANEL_ELEMENT = "ar-nspanel-pro-config"
 #: 135: Shelly Wall Display (X2i) panel type in Setup.
 #: 136: Shelly built-in relay (Device > Relay tab).
 #: 141: leaving "Press a button" steps: TV off / Change source switches.
-PANEL_VERSION = "141"
+#: 142: starting power toggles: From TV off / Change source switches, Check first.
+PANEL_VERSION = "142"
 
 _WWW_DIR = Path(__file__).parent / "www"
 _BUNDLE = "ar-nspanel-pro-config.js"

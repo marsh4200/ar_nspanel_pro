@@ -9879,6 +9879,10 @@ function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utili
 // --- Residence: Watch sources per room (Control4-style "What would you like to watch?") ---
 // a leaving "Press a button" step's switches ("when": {tv, sw}); default TV off only
 const rsExitOn = (st, k) => (st && st.when && typeof st.when[k] === "boolean" ? st.when[k] : k === "tv");
+// a starting step that sends a power toggle: a button, or an IR / RF power command
+const rsStartPow = (st) => !!st && (st.t === "press" || (st.t === "on" && /^remote\./.test(st.e || "") && !!st.v) || (["on", "input", "source", "app"].includes(st.t) && /^(input_)?button\./.test(st.e || "")));
+// its switches ("when": {tv, sw}); a power toggle: from TV off only, everything else both
+const rsStartOn = (st, k) => (st && st.when && typeof st.when[k] === "boolean" ? st.when[k] : !rsStartPow(st) || k === "tv");
 const RS_STEP_TYPES = [
   ["on", "Turn on", ["media_player", "remote", "button", "input_button", "switch", "light", "input_boolean"]],
   ["input", "Switch TV input", ["media_player", "remote", "button", "input_button"]],
@@ -10027,6 +10031,18 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
             /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Send on" }),
             ...[["tv", "TV off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsExitOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsExitOn(st, "tv"), sw: rsExitOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
             rsExitOn(st, "sw") && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%", color: "#f0b35a" }, children: "Also sent when you pick another source: if this button turns the TV off, the next source starts on a dark screen." })
+          ] }),
+          // a starting step that sends a power toggle (a button, an IR power command):
+          // when it's sent, and an optional "check first" that says if the TV is on already
+          !exit && (rsStartPow(st) || ty[0] === "cmd") && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 }, children: [
+            /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Send on" }),
+            ...[["tv", "From TV off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsStartOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsStartOn(st, "tv"), sw: rsStartOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
+            rsStartPow(st) && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }, children: [
+              /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Check first (optional): skip if this says the TV is on" }),
+              entSel(st.chk, ["media_player", "binary_sensor", "sensor", "switch", "input_boolean", "remote"], (v) => setStep(i, { chk: v }), "No check")
+            ] }),
+            rsStartPow(st) && st.chk && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%" }, children: "Checks first: sent only if the TV is off, whichever way you came in. A power sensor counts as on above 15 W." }),
+            rsStartPow(st) && !st.chk && rsStartOn(st, "sw") && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%", color: "#f0b35a" }, children: "A power toggle sent on a source change switches the TV off. Leave Change source off, or pick a Check first." })
           ] })
         ] }, j);
       });

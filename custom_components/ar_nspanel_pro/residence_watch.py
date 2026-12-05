@@ -446,6 +446,52 @@ def _exit_runs(st: dict[str, Any], when: str) -> bool:
     return when == "tv"
 
 
+def _start_pow(st: dict[str, Any]) -> bool:
+    """A starting step that sends a power toggle: a button, or an IR / RF power
+    command. It can't tell whether the TV is on, so sent while it's on it switches
+    it off."""
+    t, d = st.get("t"), _dom(_ent(st.get("e")))
+    if t == "press":
+        return True
+    if t == "on" and d == "remote" and isinstance(st.get("v"), str) and st["v"]:
+        return True
+    return t in ("on", "input", "source", "app") and d in ("button", "input_button")
+
+
+def _start_runs(st: dict[str, Any], when: str) -> bool:
+    """Does a starting step run? when: "tv" (coming from TV off) or "sw" (changing
+    source). Its own switches ("when": {"tv", "sw"}) decide; by default a power
+    toggle runs from TV off only, every other step both."""
+    w = st.get("when")
+    if isinstance(w, dict) and isinstance(w.get(when), bool):
+        return w[when]
+    return when == "tv" or not _start_pow(st)
+
+
+def _is_on(hass: Any, e: str) -> bool | None:
+    """The "check first" entity: is the TV on? None: it can't say."""
+    cur = hass.states.get(e)
+    if cur is None or cur.state in ("unavailable", "unknown", ""):
+        return None
+    if _dom(e) == "sensor":
+        try:
+            return float(cur.state) > 15  # a smart plug's power reading, in W
+        except ValueError:
+            return cur.state.lower() not in ("off", "standby", "idle")
+    return cur.state not in OFF_STATES
+
+
+def _start_skip(hass: Any, st: dict[str, Any], when: str) -> bool:
+    """Skip this starting step now? A power toggle with a "check first" entity is
+    sent only when that says the TV is off, whichever way the source was picked."""
+    chk = _ent(st.get("chk"))
+    if chk and _start_pow(st):
+        on = _is_on(hass, chk)
+        if on is not None:
+            return on
+    return not _start_runs(st, when)
+
+
 def _leave_plan(used: list[list[Any]], old: dict[str, Any] | None, new: dict[str, Any] | None, power: Any, legacy: set[str], when: str) -> tuple[list[dict[str, Any]], list[list[Any]]]:
     """Leaving a source: its "when leaving" steps, then every device switched on
     since the last TV off that the new source doesn't use goes off, or, when the
@@ -497,8 +543,9 @@ async def _power_step(hass: Any, st: dict[str, Any]) -> str:
     return "done"
 
 
-async def _run(bridge: Any, room: int, src: dict[str, Any], pre: list[dict[str, Any]]) -> None:
-    """pre: leaving the source that was on (its leaving steps, what goes off)."""
+async def _run(bridge: Any, room: int, src: dict[str, Any], pre: list[dict[str, Any]], when: str = "tv") -> None:
+    """pre: leaving the source that was on (its leaving steps, what goes off).
+    when: "tv" (coming from TV off) or "sw" (changing source)."""
     hass = bridge.hass
     w = _w(hass)
     steps = pre + _steps(src.get("steps"))
@@ -519,6 +566,10 @@ async def _run(bridge: Any, room: int, src: dict[str, Any], pre: list[dict[str, 
         run["state"][i] = "go"
         await async_publish(bridge)
         try:
+            if i >= len(pre) and _start_skip(hass, st, when):
+                run["state"][i] = "skip"  # e.g. a power toggle while the TV is on
+                await async_publish(bridge)
+                continue
             run["state"][i] = await run_step(hass, st)
         except asyncio.CancelledError:
             raise
@@ -564,7 +615,7 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
             pre, still = _leave_plan(list(used.get(key, [])), old, src, _pmap(power, old), legacy, "sw")
         used[key] = still + [x for x in _turned_on(src) if not any(y[:3] == x[:3] for y in still)]
         cur[key] = src.get("id")
-        w.tasks[bridge.device_id] = hass.async_create_task(_run(bridge, room, src, pre))
+        w.tasks[bridge.device_id] = hass.async_create_task(_run(bridge, room, src, pre, "sw" if was else "tv"))
         return True
     active = w.active.setdefault(bridge.device_id, {})
     cur = w.cur.setdefault(bridge.device_id, {})
