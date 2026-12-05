@@ -9877,6 +9877,8 @@ function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utili
   return /* @__PURE__ */ a.jsx("div", { style: { paddingTop: 4 }, children: (part && T[part]) || [] });
 }
 // --- Residence: Watch sources per room (Control4-style "What would you like to watch?") ---
+// a leaving "Press a button" step's switches ("when": {tv, sw}); default TV off only
+const rsExitOn = (st, k) => (st && st.when && typeof st.when[k] === "boolean" ? st.when[k] : k === "tv");
 const RS_STEP_TYPES = [
   ["on", "Turn on", ["media_player", "remote", "button", "input_button", "switch", "light", "input_boolean"]],
   ["input", "Switch TV input", ["media_player", "remote", "button", "input_button"]],
@@ -10018,7 +10020,14 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
           ty[0] === "on" && /^remote\./.test(st.e || "") && noteOf(st, "cmd"),
           !exit && ty[0] === "on" && /^(input_)?button\./.test(st.e || "") && entSel(st.offE, ["button", "input_button"], (v) => setStep(i, { offE: v }), "Off button (pick the button that switches it off)"),
           /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: !j, onClick: () => setList(list.map((x, k) => (k === j - 1 ? list[j] : k === j ? list[j - 1] : x))), children: "↑" }),
-          /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setList(list.filter((x, k) => k !== j)), children: "✕" })
+          /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setList(list.filter((x, k) => k !== j)), children: "✕" }),
+          // a leaving "Press a button" step: when it's sent (default: TV off only, since
+          // a button like Power would switch the TV off when only the source changes)
+          exit && ty[0] === "press" && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 }, children: [
+            /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Send on" }),
+            ...[["tv", "TV off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsExitOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsExitOn(st, "tv"), sw: rsExitOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
+            rsExitOn(st, "sw") && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%", color: "#f0b35a" }, children: "Also sent when you pick another source: if this button turns the TV off, the next source starts on a dark screen." })
+          ] })
         ] }, j);
       });
   const toggle = () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); };
@@ -10061,7 +10070,7 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
         ] }, d.e))
       ] }) : /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Add a Turn on (or input / app) step, a play / pause or a volume device and it shows here." }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When leaving " + (s.name || "this source") + " (optional steps)" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run before anything goes off, when another source is picked or the TV goes off. For what can't be undone by itself, e.g. a scene that puts the lights back." }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run before anything goes off, when another source is picked or the TV goes off. For what can't be undone by itself, e.g. a scene that puts the lights back. A Press a button step has its own switches: by default it\u2019s sent on TV off only." }),
       stepRows(exits, setExits, !0),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setExits(exits.concat([{ t: "scene" }])), children: "+ Add a leaving step" }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Remote on the panel" }),

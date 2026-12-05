@@ -433,12 +433,25 @@ def _pmap(room: Any, src: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+def _exit_runs(st: dict[str, Any], when: str) -> bool:
+    """Does a leaving step run now? when: "tv" (TV off / Room Off) or "sw" (another
+    source picked). A "Press a button" step has its own switches ("when": {"tv", "sw"});
+    by default it's sent on TV off only, since a button like Power would switch the
+    TV off when only the source changes. Every other leaving step runs on both."""
+    if st.get("t") != "press":
+        return True
+    w = st.get("when")
+    if isinstance(w, dict) and isinstance(w.get(when), bool):
+        return w[when]
+    return when == "tv"
+
+
 def _leave_plan(used: list[list[Any]], old: dict[str, Any] | None, new: dict[str, Any] | None, power: Any, legacy: set[str], when: str) -> tuple[list[dict[str, Any]], list[list[Any]]]:
     """Leaving a source: its "when leaving" steps, then every device switched on
     since the last TV off that the new source doesn't use goes off, or, when the
     room keeps it on, its playback is stopped. Returns (steps, what is still on)."""
     keep = _uses(new)
-    steps = _steps(old.get("exit")) if old else []
+    steps = [st for st in _steps(old.get("exit")) if _exit_runs(st, when)] if old else []
     still: list[list[Any]] = []
     stopped: set[str] = set()
     for item in used:
