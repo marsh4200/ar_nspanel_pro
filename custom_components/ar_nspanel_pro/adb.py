@@ -175,7 +175,9 @@ def _s57_keep_adb(device: Any, port: int | str | None = None) -> str | None:
 #: start and whenever it changes (S57Screen.kt), so a reboot doesn't undo it.
 _S57_SETTINGS = "/data/local/tmp/ar_s57_settings.txt"
 _S57_SCREEN_SETTINGS = (
-    ("system", "screen_off_timeout", "2147483647"),  # Android never sleeps the screen
+    # 30 min, NOT the maximum: with 2147483647 HDL's own screen service spun a
+    # whole core non-stop (heat, freezes). The app's wake lock keeps the screen on.
+    ("system", "screen_off_timeout", "1800000"),
     ("global", "stay_on_while_plugged_in", "7"),  # powered: stay on
     ("secure", "screensaver_enabled", "0"),  # no Android screensaver (daydream)
 )
@@ -196,10 +198,10 @@ def _s57_screen_hold(device: Any) -> list[str]:
     device.shell(f"appops set {APP_PACKAGE} WRITE_SETTINGS allow")
     device.shell("sync")
     timer = (device.shell("settings get system screen_off_timeout") or "").strip()
-    ok = timer == "2147483647"
+    ok = timer == "1800000"
     return [
-        "Screen: Android's sleep timer off, kept off after reboots ✓" if ok
-        else f"Screen: couldn't switch Android's sleep timer off ✗ (it is {timer or 'unknown'})"
+        "Screen: held on by the app, Android's sleep timer at 30 min, kept after reboots ✓" if ok
+        else f"Screen: couldn't set Android's sleep timer ✗ (it is {timer or 'unknown'})"
     ]
 
 

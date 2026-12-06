@@ -80,6 +80,12 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## Cameras open on all cameras, a proper reminder keyboard, and the S57 heat fix (6.0.12)
+
+- **Cameras**: leaving the Cameras page and coming back now always opens on all the cameras (the snapshots), so you pick a camera again. Before, it went straight back to the last camera you had open. Every panel.
+- **Calendar "Remind me to" keyboard** (Residence): proper full-width keys. It shared a style with the room-name keyboard that squeezed every row into thin slivers in the middle of the box, which was worst on the TDX's big screen (letter keys about 29 px wide there; now about 149 × 127 px). Every panel with Residence.
+- **HDL S57: no more overheating and freezing.** Since 5.12.3 the S57 set Android's sleep timer to its maximum ("never"). HDL's own screen service inside Android works from that value, and with the maximum its timer ran non-stop: more than a whole processor core at full speed day and night, the chip hot, and the panel froze until a reboot. The S57 now sets the timer to 30 minutes; HDL's service goes idle and the processor can slow down and cool off. The screen still never goes to sleep (the app keeps it on with a wake lock, not the timer). New legacy APK; after `adb install`, run `adb shell appops set za.co.arsmarthome.nspanel WRITE_SETTINGS allow` (or install over Home Assistant), then reboot once.
+
 ## TDX: no more "frozen" first tap after it sits idle (6.0.10)
 
 After the panel sat untouched for a while, the first tap (Lights, say) showed nothing for

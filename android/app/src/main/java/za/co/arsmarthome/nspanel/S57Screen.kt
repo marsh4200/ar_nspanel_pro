@@ -21,8 +21,9 @@ import android.util.Log
  * not this app, is in front.
  *
  * Here, every time the app starts or comes back (boot included):
- *  * Android's sleep timer is set to "never", and set back to "never" whenever
- *    anything changes it (HDL's boot scripts restore settings at boot);
+ *  * Android's sleep timer is set to 30 minutes (not "never": that set HDL's
+ *    screen service spinning, see TIMEOUT_MS), and set back whenever anything
+ *    changes it (HDL's boot scripts restore settings at boot);
  *  * a screen wake lock is held, so Android keeps the screen on whichever
  *    engine draws the panel (Chrome or the WebView).
  * The panel page still does its own dimming / "screen off" (brightness 0 and a
@@ -36,7 +37,13 @@ import android.util.Log
 object S57Screen {
     private const val TAG = "ARS57Screen"
     private const val WALLAPP = "com.example.wallapp"
-    private const val NEVER = Int.MAX_VALUE
+    /** Android's sleep timer on the S57: 30 minutes, never the maximum.
+     *  HDL's own screen service (in system_server) works from this value, and
+     *  with Int.MAX_VALUE ("never") its timer thread spun non-stop: a whole
+     *  core at full speed day and night, the chip hot, and the panel froze.
+     *  30 minutes keeps that service idle; the wake lock below is what keeps
+     *  the screen on, so Android still never puts it to sleep. */
+    const val TIMEOUT_MS = 1800000
 
     private var obs: ContentObserver? = null
     private var wake: PowerManager.WakeLock? = null
@@ -75,7 +82,7 @@ object S57Screen {
         if (!reported) {
             reported = true
             val t = try { Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 0) } catch (e: Exception) { -1 }
-            Log.i(TAG, "S57 screen: held on, screen_off_timeout=$t (never = ${Int.MAX_VALUE})")
+            Log.i(TAG, "S57 screen: held on, screen_off_timeout=$t (should be $TIMEOUT_MS)")
         }
         if (obs != null) return
         val o = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -98,9 +105,9 @@ object S57Screen {
         try {
             val cr = c.contentResolver
             val now = Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 0)
-            if (now < NEVER) {
-                Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, NEVER)
-                Log.i(TAG, "Android sleep timer was ${now / 1000} s: set to never")
+            if (now != TIMEOUT_MS) {
+                Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, TIMEOUT_MS)
+                Log.i(TAG, "Android sleep timer was ${now / 1000} s: set to ${TIMEOUT_MS / 60000} min (screen held on by the wake lock)")
             }
         } catch (e: Exception) {
             Log.w(TAG, "sleep timer", e)

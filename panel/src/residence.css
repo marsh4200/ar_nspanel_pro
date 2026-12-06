@@ -228,6 +228,17 @@
 .el-root.skin-residence .rs-kb .el-key.on{background:rgba(var(--acc-rgb),.35)}
 .el-root.skin-residence .rs-kb .el-key.wide svg{width:24px;height:24px}
 .el-root.skin-residence .rs-kb .rs-done{max-width:120px;flex:2;background:rgba(var(--acc-rgb),.92);color:var(--on-acc);font-size:16px}
+/* Calendar "Remind me to" keyboard: full-width rows of proper-size keys. It shares the
+   rs-kb class with the room-name keyboard, whose centred column (align-items:center,
+   below) shrank every row to the width of its letters: thin slivers of keys in the
+   middle of the box, worst on the big TDX screen. */
+.el-root.skin-residence .rs-addbox .rs-kb{align-items:stretch;justify-content:flex-end;padding:10px 0 4px}
+.el-root.skin-residence .rs-addbox .rs-kb .el-kbr{width:100%;margin-top:10px}
+.el-root.skin-residence .rs-addbox .rs-kb .el-key{height:66px;max-width:84px;margin:0 4px;border-radius:14px;font-size:26px}
+.el-root.skin-residence .rs-addbox .rs-kb .el-key.wide{max-width:120px;font-size:19px}
+.el-root.skin-residence .rs-addbox .rs-kb .el-key.wide svg{width:30px;height:30px}
+.el-root.skin-residence .rs-addbox .rs-kb .el-key.space{max-width:none;font-size:19px}
+.el-root.skin-residence .rs-addbox .rs-kb .rs-done{max-width:170px;font-size:21px}
 .el-root.skin-residence .rs-quick{display:flex;flex-wrap:wrap;margin:10px 0 4px}
 .el-root.skin-residence .rs-chip{height:40px;padding:0 16px;border-radius:20px;display:flex;align-items:center;font-size:14px;letter-spacing:.03em;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);cursor:pointer;margin:0 8px 8px 0;white-space:nowrap}
 .el-root.skin-residence .rs-chip.on{background:rgba(var(--acc-rgb),.92);color:var(--on-acc);border-color:transparent}

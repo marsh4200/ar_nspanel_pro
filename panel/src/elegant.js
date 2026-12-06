@@ -3747,6 +3747,7 @@ export function buildElegant(cfg, ctx, skin) {
     if (current === "cameras" && k !== "cameras") {
       stopCams();
       for (const k2 in camAsked) delete camAsked[k2];
+      camBig = null; // next visit opens on all the cameras (snapshots), not the last one
     }
     if (current === "utilities" && k !== "utilities" && solarView) {
       solarView.el.parentNode && solarView.el.parentNode.removeChild(solarView.el);
