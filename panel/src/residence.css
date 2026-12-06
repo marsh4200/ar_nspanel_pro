@@ -1433,3 +1433,92 @@ html.ar-s57.ar-asleep #pages *,html.ar-s57.ar-asleep #pages *::before,html.ar-s5
 @-webkit-keyframes paRiseOut{from{-webkit-transform:none}to{-webkit-transform:translate3d(0,100%,0)}}@keyframes paRiseOut{from{transform:none}to{transform:translate3d(0,100%,0)}}
 @-webkit-keyframes paBehindOut{from{opacity:1;-webkit-transform:none}to{opacity:0;-webkit-transform:scale(.93)}}@keyframes paBehindOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.93)}}
 @-webkit-keyframes paBehindIn{from{opacity:0;-webkit-transform:scale(.93)}to{opacity:1;-webkit-transform:none}}@keyframes paBehindIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}
+/* Room picker (tap the room name) on tall portrait panels (HDL S57, portrait NSPanel Pro)
+   with Residence 2: it kept the landscape size, a small list in the top-left corner.
+   Now full width under the title, with big rows like the rest of Residence 2 there. */
+.el-root.skin-residence.rs2-on.rs2-tall .el-sheetpanel{left:34px;right:34px;width:auto;top:250px;max-height:calc(100% - 420px);padding:16px;border-radius:40px;border-width:2px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-rc{height:136px;padding:0 30px;border-radius:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-rc+.el-rc{margin-top:6px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-ri{width:84px;height:84px;border-radius:42px;border-width:2.5px;margin-right:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-ri svg{width:42px;height:42px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-rc b{font-size:42px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-rc small{font-size:27px;margin-top:6px}
+/* Listen with Music Assistant / Spotify on tall portrait panels (HDL S57, portrait NSPanel
+   Pro) with Residence 2: it kept the landscape two-column layout, squeezed into a narrow
+   screen (album art spilling over, titles cut, back/next off the edge, tiny speakers,
+   tabs and playlists). Here it is one column: now playing on top (art beside the title
+   and controls), then volume, speakers, tabs and a 2-wide library of big tiles. */
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam{display:flex;flex-direction:column;height:100%}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-np{flex:none;display:grid;grid-template-columns:290px minmax(0,1fr);grid-template-rows:auto auto auto auto;align-items:center;padding:26px 30px 28px;text-align:left}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-src{grid-column:1/-1;grid-row:1;margin:0 0 26px;padding:6px;height:auto}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-srcb{padding:20px 10px;font-size:28px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-art{grid-column:1;grid-row:2/5;width:290px;height:290px;border-radius:28px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-tt{grid-column:2;grid-row:2;align-self:end;text-align:left;margin:0 0 0 36px;font-size:46px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-ar{grid-column:2;grid-row:3;align-self:start;text-align:left;margin:8px 0 0 36px;font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-ctl{grid-column:2;grid-row:4;margin:22px 0 0 20px;justify-content:flex-start}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-ctl .el-round{width:112px;height:112px;border-radius:56px;margin:0 14px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-ctl .el-play{width:136px;height:136px;border-radius:68px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam .el-ctl svg{width:50px;height:50px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mright{flex:1;min-height:0;margin-top:20px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mright .el-vol{height:128px;padding:0 24px;margin-bottom:18px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-voll{font-size:24px;margin:0 16px 0 14px}
+/* speakers: big chips, swipe sideways */
+.el-root.skin-residence.rs2-on.rs2-tall .el-spkrow{margin-bottom:18px;padding-bottom:4px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-spkc{padding:20px 20px 20px 24px;border-radius:28px;margin-right:14px;max-width:440px;border-width:2px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-spkc svg{width:40px;height:40px;margin-right:16px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-spkt{margin-right:16px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-spkt span{font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-spkt small{font-size:23px;margin-top:4px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-join{width:62px;height:62px;font-size:36px}
+/* tabs */
+.el-root.skin-residence.rs2-on.rs2-tall .el-libtabs,.el-root.skin-residence.rs2-on.rs2-tall .el-mright .el-subbar{margin-bottom:16px;overflow-x:auto;height:auto;flex:none}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mright .el-tab,.el-root.skin-residence.rs2-on.rs2-tall .el-mright .el-act{padding:20px 30px;font-size:28px;margin-right:12px;flex:none;white-space:nowrap;border-width:2px}
+/* library: 2 wide, big tiles */
+.el-root.skin-residence.rs2-on.rs2-tall .el-lib{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:136px;grid-gap:16px;padding:16px;border-radius:32px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-li{padding:16px;border-radius:24px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-lia{width:104px;height:104px;border-radius:18px;margin-right:22px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-lin{font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-lis{font-size:23px;margin-top:4px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-libmsg{font-size:30px;padding:40px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-mam ~ .el-empty,.el-root.skin-residence.rs2-on.rs2-tall .el-empty{font-size:32px}
+/* a playlist / album opened: its songs */
+.el-root.skin-residence.rs2-on.rs2-tall .el-trk,.el-root.skin-residence.rs2-on.rs2-tall .el-grp,.el-root.skin-residence.rs2-on.rs2-tall .el-srch{padding:16px 20px;border-radius:32px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkh,.el-root.skin-residence.rs2-on.rs2-tall .el-grph{top:-16px;margin:-16px -20px 10px;padding:20px 24px;border-radius:32px 32px 0 0}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkb{width:76px;height:76px;margin-right:22px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkb svg{width:38px;height:38px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkt b{font-size:34px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkt small{font-size:24px;margin-top:4px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkr{padding:24px 14px;border-radius:20px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkn{width:64px;font-size:26px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkm b{font-size:31px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkm small{font-size:24px;margin-top:4px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-trkd{font-size:24px}
+/* group speakers */
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpt{font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpt span{font-size:22px;margin-right:14px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpt small{font-size:24px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-gbtn,.el-root.skin-residence.rs2-on.rs2-tall .el-sgx{padding:18px 28px;font-size:26px;margin-left:12px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpr{padding:22px 20px;border-radius:24px;margin-bottom:12px;border-width:2px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpr>svg{width:40px;height:40px;margin-right:18px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpn{flex:0 0 300px;margin-right:20px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpn span{font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-grpn small{font-size:22px;margin-top:4px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-gvol{height:64px;border-radius:20px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-gvol .el-fill{border-radius:19px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-gvp{width:96px;font-size:26px;margin-right:20px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sw{width:96px;height:56px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sw::after{left:6px;top:6px;width:44px;height:44px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sw.on::after{left:46px}
+/* search */
+.el-root.skin-residence.rs2-on.rs2-tall .el-sbar{height:104px;padding:0 28px;border-radius:52px;font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sbar svg{width:40px;height:40px;margin-right:18px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sq,.el-root.skin-residence.rs2-on.rs2-tall .el-sph{font-size:30px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sx{width:64px;height:64px;font-size:40px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sh{font-size:22px;margin:22px 8px 12px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:16px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-sart{width:90px;height:90px;border-radius:16px;margin-right:20px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-srch .el-kb .el-key{height:96px;max-width:86px;margin:0 4px;border-radius:18px;font-size:34px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-srch .el-kb .el-key.wide{max-width:130px;font-size:24px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-srch .el-kb .el-key.wide svg{width:36px;height:36px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-srch .el-kb .el-key.space,.el-root.skin-residence.rs2-on.rs2-tall .el-srch .el-kb .el-key.go{max-width:none;font-size:26px}
+.el-root.skin-residence.rs2-on.rs2-tall .el-srch .el-kbr{margin-top:12px}

@@ -80,6 +80,12 @@ Home Assistant), a speaker entity for TTS and `media_player.play_media`, a siren
 alarm clock, a screensaver with day/night auto-brightness, proximity wake, a motion sensor,
 remote screenshots, and remote taps.
 
+## HDL S57: a big room picker and a proper Listen page (6.0.13)
+
+- **Room picker** (tap the room name): on tall portrait panels with Residence 2 (the HDL S57, a portrait NSPanel Pro) it kept its landscape size, a small list in the top-left corner. It is now full width under the title, with big rows.
+- **Listen with Music Assistant or Spotify**: on those panels it kept the landscape two-column layout squeezed into a narrow screen (album art spilling over the edge, titles cut off, back / next off the side, tiny speakers, tabs and playlists). It now has its own portrait layout: now playing on top (album art beside the title and the controls), then volume, big speaker chips (swipe sideways), big tabs, and the library as two columns of large tiles. A playlist's songs, Search (with a big keyboard) and Group are sized to match.
+- Plain Home Assistant speakers, landscape panels and every other style are unchanged.
+
 ## Cameras open on all cameras, a proper reminder keyboard, and the S57 heat fix (6.0.12)
 
 - **Cameras**: leaving the Cameras page and coming back now always opens on all the cameras (the snapshots), so you pick a camera again. Before, it went straight back to the last camera you had open. Every panel.
