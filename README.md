@@ -202,6 +202,28 @@ The browser console shows `[speed] <page> page N ms` for every page opened, to c
 - The app now shows a plain *Starting…* screen until Android has booted, none of those is running any more, and it has stayed quiet for 20 s (90 s the first time a new app version starts). After 10 minutes it starts anyway.
 - S57 only (Android 6 with HDL's WallApp on it). Every other panel starts exactly as before.
 
+## Shelly Wall Display XL (6.0.14)
+
+The **Shelly Wall Display XL** (`SAWD-3A1XE10EU2`: 10.1" 1280 × 752, Rockchip RK3566, 2 GB, Android 11,
+one 5 A relay, SW input, 4 front push buttons) is set up exactly like the X2i: Setup → **Shelly Wall Display**,
+ADB port 5555 (Shelly's Android settings → Developer options), Install, then optionally
+**Use AR app (Shelly off)**. "AR on top", "Back to Shelly screen" and the built-in relay all work the same.
+
+What is different on the XL:
+
+- **Full look.** The X2i gets Light mode (its small GPU runs out of memory). The XL is an RK3566 like the
+  HDL Source 10, so it keeps the full look, drawn the RK3566-safe way (no frosted-glass blur or glow filters).
+- **Front buttons.** The 4 buttons come in as key presses, like a wall switch wired as a push button would.
+  On the XL a key press is **not** taken as the wall switch: it is sent to Home Assistant on the
+  *Wall switch* event entity as a `button` event (attribute `value` = the key name) and leaves the relay
+  alone. Only the SW input (a switch flip) toggles the relay by default.
+- **Binding the buttons** (optional, `device.shellyRelay` in the panel's config, any Shelly model):
+  - `keys: {"KEY_…": "on" | "off" | "toggle"}`: a button switches the relay itself (Shelly's own default is
+    button 3 = relay on, button 4 = relay off);
+  - `wallKeys: ["KEY_…"]`: only these keys count as the wall switch.
+  Find the key names by pressing a button and reading `lastInput` on the relay state, or in **Boot check**
+  under "input devices and their keys / switches".
+
 ## Shelly Wall Display X2i on firmware 2.6+: "AR on top" (5.12.0)
 
 From firmware 2.6.0, Shelly's app (`cloud.shelly.stargate`) is the panel's **device owner** and runs as

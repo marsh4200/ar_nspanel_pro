@@ -7,7 +7,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * Shelly Wall Display: the relay on the back (one output, X2i) and the wall
+ * Shelly Wall Display: the relay on the back (one output, X2i and XL) and the wall
  * switch wired to its SW terminal, for when Shelly's own app is switched off.
  *
  * Settings come from Home Assistant (device.shellyRelay, set in the panel's
@@ -30,6 +30,16 @@ import java.util.concurrent.Executors
  * (EV_KEY … DOWN) or a switch flip (EV_SW) toggles the relay ("toggle"), and
  * is sent to Home Assistant as the "Wall switch" event either way unless
  * "none". The key's name rides along, so an unexpected one can be spotted.
+ *
+ * Shelly Wall Display XL: it also has 4 push buttons on the front, which come
+ * in as EV_KEY too. There a key press is NOT taken for the wall switch: it is
+ * sent as a "button" event (action "button", value = key name) and leaves the
+ * relay alone; only a switch flip (EV_SW) toggles it. Two optional settings
+ * (device.shellyRelay), for any model:
+ *   wallKeys: ["KEY_…", …]          only these keys count as the wall switch
+ *   keys: {"KEY_…": "on"|"off"|"toggle"}   a key switches the relay this way
+ *                                   (e.g. Shelly's default: button 3 on, 4 off)
+ * The key names are in sys/relay's lastInput after a press, and in Boot check.
  */
 object ShellyRelay {
     private const val TAG = "ARRelay"
@@ -300,21 +310,48 @@ object ShellyRelay {
         }
     }
 
+    /**
+     * What one input means: "wall" (the wall switch), "button" (a front push
+     * button, XL), or "on"/"off"/"toggle" (a key bound to the relay in `keys`).
+     */
+    fun classify(cfg: JSONObject, isXL: Boolean, action: String, code: String): String {
+        if (action != "press") return "wall" // EV_SW: always the wall switch
+        cfg.optJSONObject("keys")?.optString(code, "")?.takeIf { it in setOf("on", "off", "toggle") }?.let { return it }
+        val wallKeys = cfg.optJSONArray("wallKeys")
+        if (wallKeys != null && wallKeys.length() > 0) {
+            for (i in 0 until wallKeys.length()) if (wallKeys.optString(i) == code) return "wall"
+            return "button"
+        }
+        return if (isXL) "button" else "wall"
+    }
+
     private fun onInput(c: Context, line: String) {
         val (action, code) = parseInput(line) ?: return
         val now = System.currentTimeMillis()
         if (now - lastToggleAt < 300) return // contact bounce
         lastToggleAt = now
         lastInput = code
-        if (wallMode == "toggle") {
-            io.execute {
+        val kind = classify(cfg(c), Device.isShellyWallDisplayXL, action, code)
+        when (kind) {
+            "on", "off" -> io.execute {
+                apply(c, kind == "on")
+                report(c)
+            }
+            "toggle" -> io.execute {
                 apply(c, !(on ?: readNow(c) ?: false))
                 report(c)
             }
-        } else {
-            report(c)
+            "wall" -> if (wallMode == "toggle") {
+                io.execute {
+                    apply(c, !(on ?: readNow(c) ?: false))
+                    report(c)
+                }
+            } else {
+                report(c)
+            }
+            else -> report(c) // a front button: Home Assistant decides what it does
         }
-        val ev = JSONObject().put("action", action).put("value", code).toString()
+        val ev = JSONObject().put("action", if (kind == "wall") action else "button").put("value", code).toString()
         MainActivity.current?.let { act -> act.runOnUiThread { act.emit("wallswitch", ev) } }
     }
 }

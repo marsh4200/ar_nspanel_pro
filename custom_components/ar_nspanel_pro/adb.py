@@ -330,7 +330,10 @@ _KIOSK_CTRL = f"{APP_PACKAGE}/.KioskControl"
 
 
 #: Shelly Wall Display X2i ("Jenna", SAWD-5A1XX10EU0): 6.9" 1440x720, Rockchip
-#: RK3326, Android 11. Every Shelly Wall Display model is SAWD-…. Shelly's
+#: RK3326, Android 11. Shelly Wall Display XL (SAWD-3A1XE10EU2): 10.1" 1280x752,
+#: Rockchip RK3566, 2 GB, Android 11, one 5 A relay, SW input and 4 front push
+#: buttons. Every Shelly Wall Display model is SAWD-…, and all run the same
+#: Stargate app, so takeover and "Back to Shelly" are the same on each. Shelly's
 #: software is one app, Stargate: its Home screen, and on start it switches
 #: debugging off and puts its own settings back, so it is switched off for
 #: good when the AR app takes over. Other cloud.shelly.* packages are left on.
@@ -351,6 +354,16 @@ def _is_shelly(device: Any) -> bool:
         return True
     out = device.shell(f"pm list packages -u {SHELLY_APP}") or ""
     return any(ln.strip() == f"package:{SHELLY_APP}" for ln in out.splitlines())
+
+
+def _shelly_model(model: str | None) -> str:
+    """Which Wall Display: "xl" (SAWD-3A…), "x2i" (SAWD-5A…) or "other"."""
+    m = (model or "").upper()
+    if m.startswith("SAWD-3A"):
+        return "xl"
+    if m.startswith("SAWD-5A"):
+        return "x2i"
+    return "other"
 
 
 def _shelly_state(device: Any) -> str:
@@ -1093,6 +1106,8 @@ class PanelAdb:
                 or (shelly and shelly_state in ("disabled", "hidden")),
                 # Shelly Wall Display: Stargate on / disabled / hidden (device owner)
                 "shelly": shelly_state,
+                # Shelly Wall Display: "xl" (SAWD-3A…), "x2i" (SAWD-5A…) or "other"
+                "shelly_model": _shelly_model(model) if shelly else None,
                 # HDL S57: the panel screen runs in Chrome (None = not installed)
                 "chrome": _parse_version_name(device.shell(f"dumpsys package {CHROME_PKG} | grep versionName")) if s57 else None,
                 "webview": _s57_webview(device) if s57 else None,
@@ -1235,6 +1250,9 @@ class PanelAdb:
                limit=70)
             sh("Shelly apps running / drawing over the screen",
                "ps -A -o NAME 2>/dev/null | grep -i shelly; dumpsys window windows | grep -E 'appop=SYSTEM_ALERT_WINDOW' | grep -oE 'package=[^ ]+' | sort -u")
+            # Shelly Wall Display XL: which key names the 4 front buttons and the
+            # SW input send (for device.shellyRelay keys / wallKeys)
+            sh("input devices and their keys / switches", "getevent -lp 2>/dev/null | grep -E 'add device|name:|KEY_|SW_|BTN_' | head -80", limit=80)
             sh("HDL apps", "pm list packages com.hdl; ps -A -o NAME 2>/dev/null | grep -i hdl || ps | grep -i hdl")
             sh("HDL apps allowed to remove/install apps",
                "for p in $(pm list packages com.hdl | cut -d: -f2); do "

@@ -25,8 +25,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * Shelly Wall Display (X2i "Jenna", SAWD-5A1XX10EU0; the other SAWD-* models
- * are recognised the same way). Android 11, Rockchip RK3326.
+ * Shelly Wall Display (X2i "Jenna", SAWD-5A1XX10EU0, Rockchip RK3326; XL,
+ * SAWD-3A1XE10EU2, Rockchip RK3566; the other SAWD-* models are recognised the
+ * same way). All Android 11 with Shelly's Stargate app, so this works alike.
  *
  * Home Assistant's "Use AR app (Shelly off)" switches Shelly's own app
  * (cloud.shelly.stargate) off and makes this app Home. It tells this app which

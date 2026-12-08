@@ -272,6 +272,9 @@ class NativeBridge(private val activity: MainActivity) {
         // can name the hardware. Null (absent) on every other device, so their
         // payload is unchanged.
         Device.hardwareTag?.let { m["hardware"] = it }
+        // Shelly Wall Display only: "xl" | "x2i" | "other" (the XL's RK3566 gets
+        // the full look with the RK3566-safe drawing, the X2i keeps Light mode)
+        Device.shellyModel?.let { m["shellyModel"] = it }
         return toJson(m)
     }
 

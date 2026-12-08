@@ -90,9 +90,10 @@ async def async_setup_entry(
             ["rotate_cw", "rotate_ccw", "press", "long_press", "key"],
         )
     )
-    # Shelly Wall Display: the wall switch on the SW terminal (with the built-in relay)
+    # Shelly Wall Display: the wall switch on the SW terminal (with the built-in relay).
+    # "button": a front push button on the Wall Display XL (value = its key name)
     if bridge.relay_enabled:
-        entities.append(ARButtonEvent(bridge, "wallswitch", "Wall switch", ["press", "on", "off"]))
+        entities.append(ARButtonEvent(bridge, "wallswitch", "Wall switch", ["press", "on", "off", "button"]))
     async_add_entities(entities)
 
 

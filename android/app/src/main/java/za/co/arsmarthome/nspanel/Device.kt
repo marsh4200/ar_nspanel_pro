@@ -38,6 +38,29 @@ object Device {
     }
 
     /**
+     * Shelly Wall Display XL: SAWD-3A1XE10EU2 (EU; other regions differ only in
+     * the suffix). 10.1" 1280x752, Rockchip RK3566 (Mali-G52), 2 GB, Android 11,
+     * one 5 A relay, SW input, and 4 push buttons on the front (by default
+     * volume up / volume down / relay on / relay off in Shelly's own app).
+     * Matched on "SAWD-3A" so a regional suffix still counts.
+     */
+    val isShellyWallDisplayXL: Boolean by lazy {
+        isShellyWallDisplay && (Build.MODEL ?: "").uppercase().startsWith("SAWD-3A")
+    }
+
+    /**
+     * Which Shelly Wall Display this is, for the panel UI and Home Assistant:
+     * "xl", "x2i", or "other" (X1i, U1, …). Null on every non-Shelly panel.
+     */
+    val shellyModel: String?
+        get() = when {
+            !isShellyWallDisplay -> null
+            isShellyWallDisplayXL -> "xl"
+            (Build.MODEL ?: "").uppercase().startsWith("SAWD-5A") -> "x2i"
+            else -> "other"
+        }
+
+    /**
      * A general-purpose Android tablet acting as a panel, as opposed to a
      * wall-panel appliance. Today that is only the Tab A7 Lite; add future
      * tablets here so the rest of the app needs no new branches.

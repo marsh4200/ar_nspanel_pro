@@ -218,22 +218,25 @@ export function buildElegant(cfg, ctx, skin) {
   // small Mali-G31 driving 1440x720): runs out of GPU memory and flashes white
   // when pages are switched quickly, so it gets Light mode too. Recognised from
   // the model in the WebView's user agent, or the app's own hardware tag.
+  // The Wall Display XL (SAWD-3A…) is a Rockchip RK3566 / Mali-G52 with 2 GB:
+  // it keeps the full look, drawn the RK3566-safe way (GSAFE, below).
   let SHELLY = /SAWD-/i.test(navigator.userAgent || "");
-  if (!SHELLY) {
-    try {
-      SHELLY = (native.deviceInfo() || {}).hardware === "shelly_wall_display";
-    } catch (e) {
-      /* not in the app: keep false */
-    }
+  let SHELLY_XL = /SAWD-3A/i.test(navigator.userAgent || "");
+  try {
+    const di = native.deviceInfo() || {};
+    if (!SHELLY) SHELLY = di.hardware === "shelly_wall_display";
+    if (!SHELLY_XL) SHELLY_XL = di.shellyModel === "xl";
+  } catch (e) {
+    /* not in the app: keep what the user agent says */
   }
-  const LITE = SHELLY || (!!(cv && Number(cv[1]) < 76) && Math.max(scr.width || 0, scr.height || 0) === 1280 && Math.min(scr.width || 0, scr.height || 0) === 720);
+  const LITE = (SHELLY && !SHELLY_XL) || (!!(cv && Number(cv[1]) < 76) && Math.max(scr.width || 0, scr.height || 0) === 1280 && Math.min(scr.width || 0, scr.height || 0) === 720);
   // Rockchip RK3566 (HDL Source 10): its Mali GPU driver can fault on the
   // frosted-glass blur and take the whole panel down (kernel panic, reboot).
   // There the glass is drawn without the blur and lamps without glow filters.
   // The TDX panel is the same RK3566 / Mali-G52, but its model ("TDX_0XXE") and
   // build ("TDX_024Ev3_LVDS_…") don't say so, so it was missed and drew every
   // glow filter, reflection and lit-arc at 1920x1080 inside the page animation.
-  let RK356 = /RK356[68]/i.test(navigator.userAgent || "");
+  let RK356 = SHELLY_XL || /RK356[68]/i.test(navigator.userAgent || "");
   if (!RK356) {
     try {
       const di = native.deviceInfo() || {};
