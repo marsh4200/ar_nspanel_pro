@@ -9852,7 +9852,7 @@ function ResidenceMore({ hass: h, rc: rc, save: save, rooms: R, fname: fn, utili
   const box = (title, kids) => /* @__PURE__ */ a.jsxs("div", { className: "arcard", children: [/* @__PURE__ */ a.jsx("div", { className: "arcard-h", children: title }), ...kids] });
   if (part === "panel") return /* @__PURE__ */ a.jsxs("div", { children: [
     ezCard("power", "Room Off", [
-    /* @__PURE__ */ a.jsx(et, { title: "Room Off also turns off the lights", sub: "Room Off always switches off the room's AC, speakers and TV. Untick to leave the lights as they are.", on: rc.roomOffLights !== !1, onChange: (m) => save({ roomOffLights: m ? void 0 : !1 }) }),
+    /* @__PURE__ */ a.jsx(et, { title: "Room Off also turns off the lights", sub: "Room Off always switches off the room's AC and speakers, and the TV devices each Watch source has ticked for Room Off. Untick to leave the lights as they are.", on: rc.roomOffLights !== !1, onChange: (m) => save({ roomOffLights: m ? void 0 : !1 }) }),
     /* @__PURE__ */ a.jsx(X, { label: "Music bar", hint: "The bar along the bottom only shows while something is playing.", children: /* @__PURE__ */ a.jsxs("select", { className: "inp", value: rc.musicBar === "room" ? "room" : "anywhere", onChange: (m) => save({ musicBar: m.target.value === "room" ? "room" : void 0 }), children: [
       /* @__PURE__ */ a.jsx("option", { value: "anywhere", children: "When music plays anywhere in the house" }),
       /* @__PURE__ */ a.jsx("option", { value: "room", children: "Only when it plays in the room on screen" })
@@ -9885,6 +9885,7 @@ const rsStartPow = (st) => !!st && (st.t === "press" || (st.t === "on" && /^remo
 const rsStartOn = (st, k) => (st && st.when && typeof st.when[k] === "boolean" ? st.when[k] : !rsStartPow(st) || k === "tv");
 const RS_STEP_TYPES = [
   ["on", "Turn on", ["media_player", "remote", "button", "input_button", "switch", "light", "input_boolean"]],
+  ["off", "Turn off", ["media_player", "remote", "button", "input_button", "switch", "light", "input_boolean"]],
   ["input", "Switch TV input", ["media_player", "remote", "button", "input_button"]],
   ["source", "Choose receiver source", ["media_player", "remote", "button", "input_button"]],
   ["app", "Open app", ["media_player", "remote", "button", "input_button"]],
@@ -9922,6 +9923,7 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
   const steps = Array.isArray(s.steps) ? s.steps : [];
   const setSteps = (v) => set({ ...s, steps: v });
   const exits = Array.isArray(s.exit) ? s.exit : [];
+  const chgs = Array.isArray(s.chg) ? s.chg : [];
   // Power for this source: every device it switches on, with what turns it off
   const pdevs = [];
   steps.forEach((st) => {
@@ -9933,14 +9935,17 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
     if (st.off === !1) d.keep = !0;
   });
   [s.player, s.volume].forEach((e) => e && !pdevs.some((x) => x.e === e) && pdevs.push({ e, keep: !1 }));
-  const pOn = (d, k) => {
+  // Room Off: does this device go off? (changing source never switches anything off)
+  const pOn = (d) => {
     const sp = s.power && s.power[d.e], rp = roomPower && roomPower[d.e];
-    return sp && typeof sp[k] === "boolean" ? sp[k] : rp && typeof rp[k] === "boolean" ? rp[k] : !d.keep;
+    return sp && typeof sp.tv === "boolean" ? sp.tv : rp && typeof rp.tv === "boolean" ? rp.tv : !d.keep;
   };
-  const setPower = (d, k, v) => set({ ...s, power: { ...(s.power || {}), [d.e]: { tv: pOn(d, "tv"), sw: pOn(d, "sw"), [k]: v } } });
+  const setPower = (d, v) => set({ ...s, power: { ...(s.power || {}), [d.e]: { tv: v } } });
   const setExits = (v) => set({ ...s, exit: v.length ? v : void 0 });
-  // i: a start-up step's number, or "x" + n for the n-th leaving step
+  const setChgs = (v) => set({ ...s, chg: v.length ? v : void 0 });
+  // i: a start-up step's number, "x" + n for the n-th Room Off step, "c" + n for the n-th change-source step
   const setStep = (i, m) => {
+    if (typeof i === "string" && i[0] === "c") return setChgs(chgs.map((x, k) => (k === Number(i.slice(1)) ? { ...x, ...m } : x)));
     if (typeof i === "string") return setExits(exits.map((x, k) => (k === Number(i.slice(1)) ? { ...x, ...m } : x)));
     setSteps(steps.map((x, k) => (k === i ? { ...x, ...m } : x)));
   };
@@ -9994,8 +9999,9 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
   const lprev = { width: 56, height: 56, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "repeating-conic-gradient(#2b2d32 0 25%,#1f2125 0 50%) 0 0/14px 14px", border: "1px solid rgba(255,255,255,.15)", overflow: "hidden" };
   const tiny = { padding: "4px 9px", minWidth: 0 };
   // the rows of one step list: the start-up steps, or (exit) the leaving steps
+  // exit: !1 (start-up steps), "x" (On Room Off) or "c" (When changing source)
   const stepRows = (list, setList, exit) => list.map((st, j) => {
-        const i = exit ? "x" + j : j;
+        const i = exit ? exit + j : j;
         const ty = RS_STEP_TYPES.filter((q) => q[0] === st.t)[0] || RS_STEP_TYPES[0];
         return /* @__PURE__ */ a.jsxs("div", { style: { ...row, padding: "6px 0", borderTop: j ? "1px solid var(--divider, rgba(127,127,127,.2))" : "none" }, children: [
           /* @__PURE__ */ a.jsx("span", { style: { width: 22, height: 22, borderRadius: 11, display: "grid", placeItems: "center", fontSize: 12, background: "var(--surface2, rgba(255,255,255,.08))", flex: "none" }, children: j + 1 }),
@@ -10021,22 +10027,21 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
           } }),
           ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "v", "On command (none: turn the remote on)"),
           !exit && ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "offV", "Off command (none: turn the remote off)"),
-          ty[0] === "on" && /^remote\./.test(st.e || "") && noteOf(st, "cmd"),
+          ty[0] === "off" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "v", "Off command (none: turn the remote off)"),
+          ["on", "off"].includes(ty[0]) && /^remote\./.test(st.e || "") && noteOf(st, "cmd"),
           !exit && ty[0] === "on" && /^(input_)?button\./.test(st.e || "") && entSel(st.offE, ["button", "input_button"], (v) => setStep(i, { offE: v }), "Off button (pick the button that switches it off)"),
           /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: tiny, disabled: !j, onClick: () => setList(list.map((x, k) => (k === j - 1 ? list[j] : k === j ? list[j - 1] : x))), children: "↑" }),
           /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { ...tiny, color: "#ff8f80" }, onClick: () => setList(list.filter((x, k) => k !== j)), children: "✕" }),
-          // a leaving "Press a button" step: when it's sent (default: TV off only, since
-          // a button like Power would switch the TV off when only the source changes)
-          exit && ty[0] === "press" && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 }, children: [
-            /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Send on" }),
-            ...[["tv", "TV off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsExitOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsExitOn(st, "tv"), sw: rsExitOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
-            rsExitOn(st, "sw") && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%", color: "#f0b35a" }, children: "Also sent when you pick another source: if this button turns the TV off, the next source starts on a dark screen." })
+          // an older Room Off step that was also ticked for Change source: let it be unticked
+          exit === "x" && st.when && st.when.sw === !0 && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 }, children: [
+            /* @__PURE__ */ a.jsx(G2, { on: !0, onChange: () => setStep(i, { when: void 0 }) }),
+            /* @__PURE__ */ a.jsx("span", { style: { color: "#f0b35a" }, children: "Also sent on Change source (from an older setup). Untick so it only runs on Room Off." })
           ] }),
           // a starting step that sends a power toggle (a button, an IR power command):
           // when it's sent, and an optional "check first" that says if the TV is on already
           !exit && (rsStartPow(st) || ty[0] === "cmd") && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 }, children: [
             /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Send on" }),
-            ...[["tv", "From TV off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsStartOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsStartOn(st, "tv"), sw: rsStartOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
+            ...[["tv", "From off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsStartOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsStartOn(st, "tv"), sw: rsStartOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
             rsStartPow(st) && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }, children: [
               /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Check first (optional): skip if this says the TV is on" }),
               entSel(st.chk, ["media_player", "binary_sensor", "sensor", "switch", "input_boolean", "remote"], (v) => setStep(i, { chk: v }), "No check")
@@ -10072,23 +10077,26 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
       ] }),
       err && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { color: "#ff8f80", marginTop: 6 }, children: err }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Steps" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run in order when the tile is tapped. A step that\u2019s already done (TV on, already on HDMI 1) is skipped, so changing source only changes what\u2019s different." }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run in order when the tile is tapped. A step that\u2019s already done (TV on, already on HDMI 1) is skipped." }),
       stepRows(steps, setSteps, !1),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setSteps(steps.concat([{ t: steps.length ? "input" : "on" }])), children: "+ Add step" }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Power for " + (s.name || "this source") }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "TV off: what goes off when TV off (or Room Off) is pressed on " + (s.name || "this source") + ". Change source: what goes off when you leave it for a source that doesn't use it; left on, its playback is stopped. What the next source also uses stays on." }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When changing from " + (s.name || "this source") + " to another source" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: chgs.length ? "Only these run, then the new source\u2019s steps. Nothing else is switched off." : "Nothing happens: nothing is switched off, only the new source\u2019s steps run. Add a step only if something must change." }),
+      stepRows(chgs, setChgs, "c"),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setChgs(chgs.concat([{ t: "off" }])), children: "+ Add a change-source step" }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Room Off" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Only Room Off (or TV off on the remote screen) switches things off. Ticked devices go off; unticked ones are left as they are." }),
       pdevs.length ? /* @__PURE__ */ a.jsxs("div", { children: [
-        /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 80px 110px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "TV off" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Change source" })] }),
-        pdevs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 80px 110px", gap: 6, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
+        /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Goes off" })] }),
+        pdevs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px", gap: 6, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
           /* @__PURE__ */ a.jsx("span", { style: { minWidth: 0 }, children: fn(d.e) }),
-          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d, "tv"), onChange: (v) => setPower(d, "tv", v) }) }),
-          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d, "sw"), onChange: (v) => setPower(d, "sw", v) }) })
+          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d), onChange: (v) => setPower(d, v) }) })
         ] }, d.e))
       ] }) : /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Add a Turn on (or input / app) step, a play / pause or a volume device and it shows here." }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When leaving " + (s.name || "this source") + " (optional steps)" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run before anything goes off, when another source is picked or the TV goes off. For what can't be undone by itself, e.g. a scene that puts the lights back. A Press a button step has its own switches: by default it\u2019s sent on TV off only." }),
-      stepRows(exits, setExits, !0),
-      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setExits(exits.concat([{ t: "scene" }])), children: "+ Add a leaving step" }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 13, fontWeight: 600, margin: "12px 0 4px" }, children: "Extra Room Off steps (optional)" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Run first on Room Off, before the ticked devices go off, e.g. a scene that puts the lights back, or Turn off a device this source didn\u2019t switch on." }),
+      stepRows(exits, setExits, "x"),
+      /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setExits(exits.concat([{ t: "off" }])), children: "+ Add a Room Off step" }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Remote on the panel" }),
       /* @__PURE__ */ a.jsxs("div", { style: row, children: [
         /* @__PURE__ */ a.jsx("span", { style: { width: 120, fontSize: 13 }, children: "Arrows and OK" }),

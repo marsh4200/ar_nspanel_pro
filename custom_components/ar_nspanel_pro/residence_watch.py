@@ -27,12 +27,16 @@ Tapping a source on the panel runs its steps here, one after the other, for real
 is already done (the TV is on, the input is already HDMI 1) is skipped, so
 changing source only changes what is different.
 
-Power, like Control4 / Savant: each source has ``power`` ({device: {"tv": bool,
-"sw": bool}}, both true unless set; a room's older ``rsWatchPower`` still counts). TV off / Room Off runs the source's leaving
-steps (``"exit": [...]``) and switches off every device switched on since the last
-TV off that is ticked "tv". Changing source runs the old source's leaving steps and
-switches off what the new source doesn't use and is ticked "sw" (untick: it stays
-on and its playback is stopped); what both use stays on.
+Power (redesigned):
+
+* Changing source switches NOTHING off. Only the new source's steps run (what is
+  already done is skipped). If something should happen on a change, the source
+  says so in ``"chg": [...]`` (its "When changing source" steps), run before the
+  new source's steps.
+* Room Off / TV off runs the source's ``"exit": [...]`` steps ("On Room Off"),
+  then switches off every device switched on since the last Room Off that is
+  ticked for Room Off (``power: {device: {"tv": bool}}``, ticked unless set).
+* A "Turn off" step (``{"t": "off", "e": ...}``) can be added to either list.
 
 Only the steps, remote and devices in the saved config are ever acted on: the
 panel sends a room number and a source id, never entities or services.
@@ -193,6 +197,8 @@ def step_label(hass: Any, st: dict[str, Any]) -> list[str]:
         return ["Turning off " + _name(hass, _ent(st.get("dev")) or e), ""]
     if t == "_stop":
         return ["Stopping " + n, ""]
+    if t == "off":
+        return ["Turning off " + n, ""] if _dom(e) not in ("button", "input_button") else ["Pressing " + n, ""]
     if t == "on":
         return ["Turning on " + n, ""] if _dom(e) not in ("button", "input_button") else ["Pressing " + n, ""]
     if t == "press":
@@ -245,10 +251,20 @@ async def run_step(hass: Any, st: dict[str, Any]) -> str:
     t, e, v = st.get("t"), _ent(st.get("e")), st.get("v")
     cur = hass.states.get(e) if e else None
     d = _dom(e)
-    if t == "press" or (t in ("on", "input", "source", "app") and d in ("button", "input_button")):
+    if t == "press" or (t in ("on", "off", "input", "source", "app") and d in ("button", "input_button")):
         if not e:
             raise ValueError("no button picked")
         await _press(hass, e)
+        return "done"
+    if t == "off":
+        if not e:
+            raise ValueError("no device picked")
+        if d == "remote" and isinstance(v, str) and v:
+            await _send(hass, e, v)  # an IR / RF off (or power) command
+            return "done"
+        if cur is not None and cur.state in OFF_STATES:
+            return "skip"
+        await _call(hass, "homeassistant", "turn_off", {"entity_id": e})
         return "done"
     if t == "on" and d == "remote":
         if isinstance(v, str) and v:
@@ -413,37 +429,42 @@ def _uses(src: dict[str, Any] | None) -> set[str]:
     return out
 
 
-def _power_on(power: Any, legacy: set[str], dev: str, when: str) -> bool:
-    """Does this device go off? when: "tv" (TV off / Room Off) or "sw" (changing to
-    a source that doesn't use it). Default: yes, unless an older config said stay on."""
+def _power_on(power: Any, legacy: set[str], dev: str, when: str = "tv") -> bool:
+    """Does this device go off on Room Off? Default: yes, unless an older config
+    said stay on. (Changing source never switches anything off.)"""
     p = power.get(dev) if isinstance(power, dict) else None
-    if isinstance(p, dict) and isinstance(p.get(when), bool):
-        return p[when]
+    if isinstance(p, dict) and isinstance(p.get("tv"), bool):
+        return p["tv"]
     return dev not in legacy
 
 
-def _pmap(room: Any, src: dict[str, Any] | None) -> dict[str, Any]:
-    """The power toggles that apply: the source's own (``"power"`` in the source,
-    set in the source's editor), over the room's older ones."""
+def _pmap(room: Any, src: dict[str, Any] | None, others: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The Room Off ticks that apply: the room's older ones, then every source's
+    own (so a device one source switched on keeps that source's tick after a
+    change), then the current source's last, which wins."""
     out: dict[str, Any] = {e: dict(p) for e, p in (room.items() if isinstance(room, dict) else []) if isinstance(p, dict)}
-    sp = src.get("power") if src else None
-    for e, p in (sp.items() if isinstance(sp, dict) else []):
-        if isinstance(p, dict):
-            out[e] = {**out.get(e, {}), **p}
+    for s in [x for x in (others or []) if x is not src] + ([src] if src else []):
+        sp = s.get("power")
+        for e, p in (sp.items() if isinstance(sp, dict) else []):
+            if isinstance(p, dict) and isinstance(p.get("tv"), bool):
+                out[e] = {**out.get(e, {}), "tv": p["tv"]}
     return out
 
 
-def _exit_runs(st: dict[str, Any], when: str) -> bool:
-    """Does a leaving step run now? when: "tv" (TV off / Room Off) or "sw" (another
-    source picked). A "Press a button" step has its own switches ("when": {"tv", "sw"});
-    by default it's sent on TV off only, since a button like Power would switch the
-    TV off when only the source changes. Every other leaving step runs on both."""
-    if st.get("t") != "press":
-        return True
-    w = st.get("when")
-    if isinstance(w, dict) and isinstance(w.get(when), bool):
-        return w[when]
-    return when == "tv"
+def _chg_steps(src: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """What runs when leaving this source for another: its "When changing source"
+    steps, plus (older configs) a leaving step explicitly ticked for a change."""
+    if not src:
+        return []
+    old = [st for st in _steps(src.get("exit")) if isinstance(st.get("when"), dict) and st["when"].get("sw") is True]
+    return _steps(src.get("chg")) + old
+
+
+def _off_steps(src: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The source's "On Room Off" steps (a leaving step unticked for TV off is skipped)."""
+    if not src:
+        return []
+    return [st for st in _steps(src.get("exit")) if not (isinstance(st.get("when"), dict) and st["when"].get("tv") is False)]
 
 
 def _start_pow(st: dict[str, Any]) -> bool:
@@ -459,9 +480,10 @@ def _start_pow(st: dict[str, Any]) -> bool:
 
 
 def _start_runs(st: dict[str, Any], when: str) -> bool:
-    """Does a starting step run? when: "tv" (coming from TV off) or "sw" (changing
+    """Does a starting step run? when: "tv" (coming from off) or "sw" (changing
     source). Its own switches ("when": {"tv", "sw"}) decide; by default a power
-    toggle runs from TV off only, every other step both."""
+    toggle runs from off only (sent on a change it would switch the TV off),
+    every other step both."""
     w = st.get("when")
     if isinstance(w, dict) and isinstance(w.get(when), bool):
         return w[when]
@@ -492,32 +514,21 @@ def _start_skip(hass: Any, st: dict[str, Any], when: str) -> bool:
     return not _start_runs(st, when)
 
 
-def _leave_plan(used: list[list[Any]], old: dict[str, Any] | None, new: dict[str, Any] | None, power: Any, legacy: set[str], when: str) -> tuple[list[dict[str, Any]], list[list[Any]]]:
-    """Leaving a source: its "when leaving" steps, then every device switched on
-    since the last TV off that the new source doesn't use goes off, or, when the
-    room keeps it on, its playback is stopped. Returns (steps, what is still on)."""
-    keep = _uses(new)
-    steps = [st for st in _steps(old.get("exit")) if _exit_runs(st, when)] if old else []
-    still: list[list[Any]] = []
-    stopped: set[str] = set()
+def _room_off_plan(used: list[list[Any]], src: dict[str, Any] | None, power: Any, legacy: set[str]) -> list[dict[str, Any]]:
+    """Room Off: the source's "On Room Off" steps, then every device switched on
+    since the last Room Off that is ticked for Room Off goes off."""
+    steps = _off_steps(src)
     for item in used:
         if len(item) < 4:
             item = list(item) + [item[1]]
         how, e, cmd, dev = item[:4]
-        if dev in keep:
-            still.append(item)
-        elif _power_on(power, legacy, dev, when):
+        if _power_on(power, legacy, dev):
             steps.append({"t": "_off", "how": how, "e": e, "v": cmd, "dev": dev})
-        else:
-            still.append(item)
-            if _dom(dev) == "media_player" and dev not in stopped:
-                stopped.add(dev)
-                steps.append({"t": "_stop", "e": dev})
-    return steps, still
+    return steps
 
 
 async def _power_step(hass: Any, st: dict[str, Any]) -> str:
-    """The "_off" / "_stop" steps from _leave_plan."""
+    """The "_off" steps from _room_off_plan ("_stop" kept for older runs)."""
     e = _ent(st.get("e"))
     if not e:
         return "skip"
@@ -606,13 +617,10 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
         cur = w.cur.setdefault(bridge.device_id, {})
         used = w.used.setdefault(bridge.device_id, {})
         was = cur.get(key) or w.active.get(bridge.device_id, {}).get(key)
-        if was == src.get("id"):
-            pre, still = [], list(used.get(key, []))
-        else:
-            # changing source: what the old one used and this one doesn't goes off
-            power, legacy = _power(bridge, room)
-            old = _source(bridge, room, was) if was else None
-            pre, still = _leave_plan(list(used.get(key, [])), old, src, _pmap(power, old), legacy, "sw")
+        # changing source switches nothing off: only the old source's own
+        # "When changing source" steps (if any) run before the new one's steps
+        pre = _chg_steps(_source(bridge, room, was)) if was and was != src.get("id") else []
+        still = list(used.get(key, []))
         used[key] = still + [x for x in _turned_on(src) if not any(y[:3] == x[:3] for y in still)]
         cur[key] = src.get("id")
         w.tasks[bridge.device_id] = hass.async_create_task(_run(bridge, room, src, pre, "sw" if was else "tv"))
@@ -627,14 +635,18 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
         offs = list(w.used.get(bridge.device_id, {}).pop(str(room), []))
         if src is not None:
             offs += [x for x in _turned_on(src) if not any(y[:3] == x[:3] for y in offs)]
+        elif not offs:
+            # nothing known (e.g. Home Assistant restarted): every device a source
+            # in this room switches on with a real on / off (never a power toggle,
+            # which would switch an off TV on)
+            for s2 in _sources(bridge, room):
+                offs += [x for x in _turned_on(s2) if x[0] == "off" and not any(y[:3] == x[:3] for y in offs)]
         power, legacy = _power(bridge, room)
-        # the source's leaving steps, then everything the room's toggles switch off
-        # with the TV (what stays on has its playback stopped)
-        for st in _leave_plan(offs, src, None, _pmap(power, src), legacy, "tv")[0]:
+        for st in _room_off_plan(offs, src, _pmap(power, src, _sources(bridge, room)), legacy):
             try:
                 await run_step(hass, st)
             except Exception:  # noqa: BLE001 - one device must not stop the rest
-                _LOGGER.warning("watch: TV off step %s %s failed", st.get("t"), st.get("e"), exc_info=True)
+                _LOGGER.warning("watch: Room Off step %s %s failed", st.get("t"), st.get("e"), exc_info=True)
         active.pop(str(room), None)
         cur.pop(str(room), None)
         run = w.run.get(bridge.device_id)

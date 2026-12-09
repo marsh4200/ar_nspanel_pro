@@ -727,7 +727,9 @@ export function mountResidence(a) {
     });
     if (ac) done.push("aircon");
     let mu = 0;
-    (r.music || []).concat(r.watch || []).forEach((e) => {
+    // with Watch sources, the TVs go off through Home Assistant below, only what
+    // each source has ticked for Room Off (never directly here)
+    (r.music || []).concat(watchSources().length ? [] : r.watch || []).forEach((e) => {
       const s = a.get(e);
       if (!s.on && s.value !== "playing") return;
       mu++;
@@ -749,8 +751,10 @@ export function mountResidence(a) {
         });
     }
     // Watch sources: Home Assistant switches off what they switched on
-    if (watchSources().length && (watchActive() || wv.view === "start")) {
-      a.rsEvent("watch_off", { room: a.roomIdx() });
+    if (watchSources().length) {
+      // always: after a Home Assistant restart it no longer knows what's on, so it
+      // gets the last source picked here too
+      a.rsEvent("watch_off", { room: a.roomIdx(), src: (watchActive() || {}).id || wv.last[a.roomIdx()] });
       mu++;
     }
     wv.view = null;
