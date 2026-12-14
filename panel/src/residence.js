@@ -856,12 +856,34 @@ export function mountResidence(a) {
     [/alarm|siren/, "siren"],
     [/lock/, "lock"],
   ];
+  // the picture a name points to, or "" (the shown name first: the entity id often
+  // names the relay box, e.g. switch.garage_relay_2 for the irrigation pump)
+  const guessFrom = (s) => {
+    const n = String(s || "").toLowerCase().replace(/_/g, " ");
+    const hit = UTIL_GUESS.filter((g) => g[0].test(n))[0];
+    return hit ? hit[1] : "";
+  };
+  // the section the installer put a switch in (Device Setup > Utilities, made for the
+  // 3D slider) says what it is, whichever design is shown; a name may only pick a
+  // picture of the same kind (a "Pool pump" in Pool is a pump)
+  const U_SEC_PICS = { pool: ["pool", "pump", "heater", "bulb_on", "solar"], irrigation: ["sprinkler", "pump", "water_tank"], geyser: ["geyser", "heater", "solar"] };
+  function utilSection(e) {
+    const gm = a.cfg && a.cfg.utilGroups;
+    const g = gm && typeof gm === "object" ? gm[e] : "";
+    return U_SEC_PICS[g] ? g : "";
+  }
   function utilKey(e) {
     const pick = rc.utilIcons && rc.utilIcons[e];
     if (pick && LIB[pick]) return pick;
-    const n = (a.nameOf(e) + " " + e).toLowerCase().replace(/_/g, " ");
-    const hit = UTIL_GUESS.filter((g) => g[0].test(n))[0];
-    return hit ? hit[1] : "plug";
+    const sec = utilSection(e);
+    const byName = guessFrom(a.nameOf(e));
+    if (sec) {
+      const ok = U_SEC_PICS[sec];
+      if (ok.indexOf(byName) >= 0) return byName;
+      const byId = guessFrom(e);
+      return ok.indexOf(byId) >= 0 ? byId : ok[0];
+    }
+    return byName || guessFrom(e) || "plug";
   }
   function runFor(since) {
     if (!since) return "";
@@ -918,9 +940,11 @@ export function mountResidence(a) {
   function uInfo(e) {
     const s = a.get(e) || {};
     const k = utilKey(e);
-    const nm = (a.nameOf(e) + " " + e).toLowerCase().replace(/_/g, " ");
-    // the name decides first (a "Pool Pump" is a pump, a borehole has its own drawing)
-    const g = rc.utilIcons && rc.utilIcons[e] ? UG_OF[k] || "plug" : /borehole|\bwell\b/.test(nm) ? "bore" : /pump/.test(nm) ? "pump" : UG_OF[k] || "plug";
+    const nm = a.nameOf(e).toLowerCase().replace(/_/g, " ");
+    // a picked picture or the switch's section decides; else the name (a "Pool Pump"
+    // is a pump, a borehole has its own drawing)
+    const fixed = (rc.utilIcons && rc.utilIcons[e]) || utilSection(e) === "geyser";
+    const g = !fixed && /borehole|\bwell\b/.test(nm) ? "bore" : !fixed && /pump/.test(nm) ? "pump" : UG_OF[k] || "plug";
     const door = g === "gate";
     const na = s.value === "unavailable";
     return { s, g, na, on: !!s.on && !na, st: na ? "Offline" : s.on ? (door ? "Open" : "Running") : door ? "Closed" : "Off", tm: s.on && !na ? runFor(s.since).replace(/^ · /, "") : "" };

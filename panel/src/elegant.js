@@ -1303,15 +1303,22 @@ export function buildElegant(cfg, ctx, skin) {
   }
 
   // utilities: pool pump, borehole, irrigation, geyser… tap a card to switch it
-  const utilIcon = (e) => {
-    const n = (nameOf(e) + " " + e).toLowerCase();
+  // the section the switch is in (Device Setup > Utilities) decides first; then the
+  // shown name; the entity id last (it often names the relay box: switch.garage_relay_2)
+  const U_SEC_ICON = { pool: "u_pump", irrigation: "u_sprinkler", geyser: "u_flame" };
+  const utilGuess = (s) => {
+    const n = String(s || "").toLowerCase().replace(/_/g, " ");
     if (/irrigat|sprinkl|garden|zone|lawn/.test(n)) return "u_sprinkler";
     if (/pump|pool|borehole|pond|fountain|filter/.test(n)) return "u_pump";
     if (/geyser|boiler|heat|towel|underfloor/.test(n)) return "u_flame";
     if (/gate|garage|door/.test(n)) return "u_gate";
     if (/fence/.test(n)) return "u_fence";
     if (/water|tank|valve/.test(n)) return "u_drop";
-    return "u_power";
+    return "";
+  };
+  const utilIcon = (e) => {
+    const gm = cfg.utilGroups && typeof cfg.utilGroups === "object" ? cfg.utilGroups : {};
+    return U_SEC_ICON[gm[e]] || utilGuess(nameOf(e)) || utilGuess(e) || "u_power";
   };
   // --- solar: live power flow --------------------------------------------------
   // Built once and then only updated in place (sensors report every few

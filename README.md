@@ -202,6 +202,11 @@ The browser console shows `[speed] <page> page N ms` for every page opened, to c
 - The app now shows a plain *Starting…* screen until Android has booted, none of those is running any more, and it has stayed quiet for 20 s (90 s the first time a new app version starts). After 10 minutes it starts anyway.
 - S57 only (Android 6 with HDL's WallApp on it). Every other panel starts exactly as before.
 
+## Utilities: the right picture in every design (7.0.0)
+
+- Switches sorted into **Pool / Irrigation / Geysers** (Device Setup > Utilities, made for the "3D slider") now keep that kind of picture in every other Utilities design too: Classic, Living list, Flow, Switch plate and the plain switch cards. Before, those designs guessed only from the name and the entity id, so relays on a box called e.g. `switch.garage_relay_2` showed a garage door even when they ran the irrigation or the geyser.
+- Without a section the switch's shown name is read first and the entity id only after it. A picture picked per switch (Look > Icons > Utilities) still wins over both.
+
 ## Shelly Wall Display XL (6.0.14)
 
 The **Shelly Wall Display XL** (`SAWD-3A1XE10EU2`: 10.1" 1280 × 752, Rockchip RK3566, 2 GB, Android 11,
