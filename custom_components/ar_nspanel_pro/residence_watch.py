@@ -57,6 +57,7 @@ import time
 from typing import Any
 
 from homeassistant.components import mqtt
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import DOMAIN, topic_state
 
@@ -64,6 +65,12 @@ _LOGGER = logging.getLogger(__name__)
 
 WATCH_KEY = "rs_watch"
 _DATA = f"{DOMAIN}_rs_watch"
+#: sent (with the panel's device_id) whenever a panel's Watch state is published, so
+#: other integrations (AR 4C Dash) can follow which source is on in each room
+SIGNAL_WATCH = f"{DOMAIN}_rs_watch_changed"
+#: hass.data[SYNC_API]: what AR 4C Dash (when installed) uses to keep its phones and
+#: the panels showing the same Watch source. Nothing here needs it to be installed.
+SYNC_API = f"{DOMAIN}_rs_watch_api"
 STEP_TIMEOUT = 20.0
 #: after switching a TV / box on, wait up to this long for it to report "on"
 #: before the next step (inputs can't be changed on a TV that is still booting)
@@ -229,6 +236,75 @@ async def async_publish(bridge: Any) -> None:
     w = _w(bridge.hass)
     payload = {"active": w.active.get(bridge.device_id, {}), "run": w.run.get(bridge.device_id)}
     await mqtt.async_publish(bridge.hass, topic_state(bridge.device_id, WATCH_KEY), json.dumps(payload), retain=True)
+    async_dispatcher_send(bridge.hass, SIGNAL_WATCH, bridge.device_id)
+
+
+def _bridges(hass: Any) -> list[Any]:
+    out = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        b = getattr(entry, "runtime_data", None)
+        if b is not None and hasattr(b, "device_cfg") and is_residence(b):
+            out.append(b)
+    return out
+
+
+def sync_panels(hass: Any, device_id: str | None = None) -> list[dict[str, Any]]:
+    """Every Residence panel (or just ``device_id``): its rooms, the sources each
+    room has, which source is on in each room and what that source switched on.
+    Rooms are keyed by their number in the panel's own list (what the panel uses)."""
+    w = _w(hass)
+    out = []
+    for b in _bridges(hass):
+        if device_id is not None and b.device_id != device_id:
+            continue
+        rooms = [
+            {"i": i, "name": str(r.get("name") or ""), "sources": [s["id"] for s in _sources(b, i)]}
+            for i, r in enumerate(_rooms(b))
+        ]
+        out.append({
+            "device_id": b.device_id,
+            "rooms": rooms,
+            "active": dict(w.active.get(b.device_id, {})),
+            "used": {k: [list(x) for x in v] for k, v in w.used.get(b.device_id, {}).items()},
+        })
+    return out
+
+
+async def async_sync_set(hass: Any, device_id: str, room: int, sid: str | None, used: list[list[Any]] | None = None) -> None:
+    """Show (and remember) that source ``sid`` is on in a room, or that the room is
+    off (``sid`` None), because it was changed somewhere else (a phone, another
+    panel). Nothing is switched: the devices were already handled by whoever
+    changed it. Room Off from this panel afterwards still switches off what the
+    source turned on, because ``used`` is carried over."""
+    bridge = next((b for b in _bridges(hass) if b.device_id == device_id), None)
+    if bridge is None:
+        return
+    w = _w(hass)
+    key = str(room)
+    active = w.active.setdefault(device_id, {})
+    cur = w.cur.setdefault(device_id, {})
+    usedmap = w.used.setdefault(device_id, {})
+    if sid is None:
+        task = w.tasks.get(device_id)
+        run = w.run.get(device_id)
+        if task and not task.done() and run and run.get("room") == room:
+            task.cancel()
+            w.tasks.pop(device_id, None)
+        active.pop(key, None)
+        cur.pop(key, None)
+        usedmap.pop(key, None)
+        if run and run.get("room") == room:
+            w.run[device_id] = None
+    else:
+        if not any(s["id"] == sid for s in _sources(bridge, room)):
+            return
+        active[key] = sid
+        cur[key] = sid
+        usedmap[key] = [list(x) for x in (used or [])]
+        run = w.run.get(device_id)
+        if run and run.get("room") == room and run.get("done"):
+            w.run[device_id] = None  # the checklist of an older start
+    await async_publish(bridge)
 
 
 async def _call(hass: Any, domain: str, service: str, data: dict[str, Any]) -> None:
@@ -693,6 +769,7 @@ async def async_panel_event(bridge: Any, action: str, value: Any) -> bool:
 
 
 async def async_attach(bridge: Any) -> None:
+    bridge.hass.data[SYNC_API] = {"panels": lambda device_id=None: sync_panels(bridge.hass, device_id), "set": lambda *a: async_sync_set(bridge.hass, *a)}
     if is_residence(bridge):
         await async_publish(bridge)
 

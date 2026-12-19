@@ -202,6 +202,10 @@ The browser console shows `[speed] <page> page N ms` for every page opened, to c
 - The app now shows a plain *Starting…* screen until Android has booted, none of those is running any more, and it has stayed quiet for 20 s (90 s the first time a new app version starts). After 10 minutes it starts anyway.
 - S57 only (Android 6 with HDL's WallApp on it). Every other panel starts exactly as before.
 
+## Watch follows the phone (7.0.1)
+
+With **AR 4C Dash** installed, the Watch source is the same on the panel and on the phones: start CCTV on a phone and the panel's Watch page shows CCTV on; start a source (or TV off) on the panel and the phones show it too. Rooms are matched by name, and a source shows where the room has a source with the same id (which is what Copy from an AR NSPanel Pro panel gives). Only what is shown is passed on, the steps run once, where it was started. Without 4C Dash nothing changes.
+
 ## Utilities: the right picture in every design (7.0.0)
 
 - Switches sorted into **Pool / Irrigation / Geysers** (Device Setup > Utilities, made for the "3D slider") now keep that kind of picture in every other Utilities design too: Classic, Living list, Flow, Switch plate and the plain switch cards. Before, those designs guessed only from the name and the entity id, so relays on a box called e.g. `switch.garage_relay_2` showed a garage door even when they ran the irrigation or the geyser.

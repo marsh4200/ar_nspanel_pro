@@ -1773,6 +1773,11 @@ export function mountResidence(a) {
       wv.view = null;
     }
     const act = watchActive();
+    // changed on a phone (4C Dash) or another panel: follow it
+    if (wv.view === "remote") {
+      if (!act) wv.view = null;
+      else wv.src = act;
+    }
     if (!wv.view) {
       wv.view = act ? "remote" : "pick";
       wv.src = act;
