@@ -258,7 +258,7 @@ def sync_panels(hass: Any, device_id: str | None = None) -> list[dict[str, Any]]
         if device_id is not None and b.device_id != device_id:
             continue
         rooms = [
-            {"i": i, "name": str(r.get("name") or ""), "sources": [s["id"] for s in _sources(b, i)]}
+            {"i": i, "name": str(r.get("name") or ""), "sources": [{"id": s["id"], "name": str(s.get("name") or "")} for s in _sources(b, i)]}
             for i, r in enumerate(_rooms(b))
         ]
         out.append({
