@@ -9913,7 +9913,96 @@ const rsStepOpts = (h, e, kind) => {
 };
 const rsVolLabel = (m, n) => m === "mute" ? "Mute" : m === "unmute" ? "Unmute" : m === "set" ? "Volume to " + (n == null ? 30 : n) + "%" : "Volume " + m + " " + (n == null ? 2 : n);
 const rsWid = (name) => (String(name || "source").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "source") + "-" + Math.random().toString(36).slice(2, 6);
-function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: move, first, last, fname: fn, roomPower }) {
+// --- Residence Watch: the TV in this room --------------------------------------------------
+// How the TV is switched on and off, and what says that it's on: once per room, for every
+// source (tv.py). chk: Home Assistant's own reading of the room as it is in the editor now.
+const rsBtn = (e) => /^(input_)?button\./.test(e || "");
+const rsSeg = (opts, cur, set) => ez("div", { style: { display: "inline-flex", flexWrap: "wrap", gap: 6 } }, opts.map((o) => ez("button", { key: String(o[0]), type: "button", className: "btn " + (cur === o[0] ? "primary" : "ghost"), style: { padding: "6px 12px" }, "aria-pressed": cur === o[0] ? "true" : "false", onClick: () => set(o[0]) }, o[1])));
+const RS_TVWARN = { fontSize: 13, color: "#f0b35a", lineHeight: 1.45, margin: "6px 0 0" };
+const RS_TVLINE = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "9px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))" };
+function RsWatchTv({ hass: h, room, chk, fname: fn, set }) {
+  const [, poke] = M.useState(0), [typed, setTyped] = M.useState(!1), [adding, setAdding] = M.useState(!1);
+  M.useEffect(() => { const f = () => poke((x) => x + 1); RS_OPTS_POKE.add(f); return () => { RS_OPTS_POKE.delete(f); }; }, []);
+  const states = (h && h.states) || {}, plat = (e) => (h && h.entities && h.entities[e] && h.entities[e].platform) || "";
+  const dom = (e) => String(e || "").split(".")[0];
+  const pw = room.tvPower, found = !pw && chk && chk.power, sense = (chk && chk.sense) || {}, e = sense.e;
+  const lab = (t) => ez("span", { style: { width: 190, textAlign: "left", flex: "none", fontSize: 13.5, opacity: 0.8 } }, t);
+  const pick = (val, list, on, ph, w) => ez("select", { className: "inp", style: { flex: "1 1 " + (w || 200) + "px", minWidth: 0, maxWidth: 380 }, value: val || "", onChange: (m) => on(m.target.value || void 0) },
+    ez("option", { value: "" }, ph), val && !list.some((o) => o[0] === val) && ez("option", { value: val }, fn(val)), list.map((o) => ez("option", { key: o[0], value: o[0] }, o[1])));
+  const ids = (f) => Object.keys(states).filter(f).sort((x, y) => fn(x).localeCompare(fn(y))).map((id) => [id, fn(id)]);
+  const box = { border: "1px solid var(--divider, rgba(127,127,127,.25))", borderRadius: 12, padding: "12px 14px 14px", margin: "4px 0 12px", textAlign: "left", background: "var(--surface, rgba(255,255,255,.03))" };
+  const live = e && ez("span", { style: { display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13.5 } }, ez("i", { style: { width: 9, height: 9, borderRadius: 5, background: sense.on ? "#62d6a2" : "rgba(127,127,127,.6)" } }), sense.on === null ? "can\u2019t say right now" : (sense.on ? "On now" : "Off now") + (sense.unit ? ", " + sense.state + " " + sense.unit : ""));
+  if (chk && chk.dash) {
+    const n = Object.keys(chk.dash).length;
+    return ez("div", { style: box }, ez("b", { style: { display: "block", marginBottom: 6 } }, "The TV in this room"),
+      ez("div", { className: "hint", style: { margin: 0 } }, "This room is in AR 4C Dash too, so the phones and this panel work the TV as one, with the settings made in 4C Dash (Setup \u203a Rooms \u203a " + (room.name || "this room") + " \u203a The TV in this room)."),
+      ez("div", { style: { ...RS_TVLINE, borderTop: "none", paddingBottom: 0 } }, lab("Switched on by"), ez("span", null, chk.power ? chk.power.name : "The sources\u2019 own steps")),
+      ez("div", { style: { ...RS_TVLINE, borderTop: "none", paddingBottom: 0 } }, lab("Knows it\u2019s on from"), e ? ez("span", null, fn(e), " ", live) : ez("span", null, "Nothing")),
+      !n && !e && ez("div", { style: RS_TVWARN }, "Nothing is set for this TV in 4C Dash yet."));
+  }
+  const setPw = (m) => set({ tvPower: m ? { ...(pw || {}), ...m } : void 0 });
+  const btns = ids((id) => ["button", "input_button"].includes(dom(id)) || (dom(id) === "remote" && !["apple_tv", "androidtv_remote", "roku"].includes(plat(id))) || ((chk && chk.players) || []).includes(id));
+  const codes = pw && dom(pw.e) === "remote" ? rsStepOpts(h, pw.e, "cmd") : null, opts = (codes && codes.opts) || [];
+  const player = pw && dom(pw.e) === "media_player", same = pw && (rsBtn(pw.e) ? pw.e : pw.v), ready = !!(pw ? pw.e && (rsBtn(pw.e) || player || pw.v) : found);
+  const kind = !e ? "none" : dom(e) === "media_player" ? "tv" : "plug", W = [0, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30], warm = typeof room.tvWarm === "number" ? room.tvWarm : 6, watts = room.tvWatts || 15;
+  const show = adding || kind;
+  const offVal = pw ? (pw.keepOn ? "" : (rsBtn(pw.e) ? pw.offE : pw.offV) || same || "") : "";
+  const setOff = (v) => setPw({ offE: void 0, offV: void 0, keepOn: v ? void 0 : !0, ...(v && v !== same ? (rsBtn(pw.e) ? { offE: v } : { offV: v }) : {}) });
+  return ez("div", { style: box },
+    ez("b", { style: { display: "block" } }, "The TV in this room"),
+    ez("div", { className: "hint", style: { margin: "2px 0 8px" } }, "Set it once: every source below then switches the TV on with it, and only when it\u2019s off."),
+    ez("div", { style: RS_TVLINE }, lab("Switched on by"),
+      !pw && found && ez("span", null, ez("b", null, found.name), " "),
+      !pw && found && ez("button", { type: "button", className: "btn ghost", onClick: () => { const f = {}; ["e", "v", "label", "offE", "offV", "keepOn"].forEach((k) => { if (found[k]) f[k] = found[k]; }); set({ tvPower: f }); } }, "Use for every source"),
+      !pw && !found && ez("button", { type: "button", className: "btn ghost", onClick: () => setPw({ e: void 0 }) }, "+ IR remote or button"),
+      pw && pick(pw.e, btns, (v) => set({ tvPower: { e: v } }), "Pick the IR remote or button"),
+      pw && dom(pw.e) === "remote" && (codes.loading ? ez("span", { className: "hint" }, "Reading its buttons\u2026") : opts.length && !typed
+        ? ez("select", { className: "inp", style: { flex: "1 1 180px", minWidth: 0, maxWidth: 320 }, value: pw.v || "", onChange: (m) => { const v = m.target.value; if (v === "__type") return setTyped(!0); const o = opts.filter((x) => x.v === v)[0]; set({ tvPower: { e: pw.e, v: v || void 0, label: o && o.l && o.l !== o.v ? o.l : void 0 } }); } },
+          ez("option", { value: "" }, "Choose its power button\u2026"), pw.v && !opts.some((o) => o.v === pw.v) && ez("option", { value: pw.v }, pw.label || pw.v), opts.map((o) => ez("option", { key: o.v, value: o.v }, o.l || o.v)), ez("option", { value: "__type" }, "Something else (type it)\u2026"))
+        : ez("input", { className: "inp", style: { flex: "1 1 180px", minWidth: 0, maxWidth: 320 }, placeholder: "Power command, e.g. TV/Power", value: pw.v || "", onChange: (m) => set({ tvPower: { ...pw, v: m.target.value || void 0, label: void 0 } }) })),
+      pw && ez("button", { type: "button", className: "btn ghost", "aria-label": "Remove", onClick: () => { setTyped(!1); set({ tvPower: void 0 }); } }, "\u2715")),
+    pw && ready && !player && ez("div", { style: RS_TVLINE }, lab("Switched off by"),
+      pick(offVal, [[same, "The same button (on / off)"]].concat((rsBtn(pw.e) ? ids((id) => ["button", "input_button"].includes(dom(id))) : opts.map((o) => [o.v, o.l || o.v])).filter((o) => o[0] !== same)), setOff, "Nothing: it stays on")),
+    pw && ready && pw.keepOn && ez("div", { style: RS_TVWARN }, "TV off and Room Off leave this TV on."),
+    ready && ez("div", { style: RS_TVLINE }, lab("Its remote has"), rsSeg([[!1, "One power button"], [!0, "Separate On / Off"]], !!room.tvDiscrete, (v) => set({ tvDiscrete: v || void 0 }))),
+    ready && ez("div", { style: RS_TVLINE }, lab("Ready after"), ez("select", { className: "inp", style: { width: 140 }, value: String(warm), onChange: (m) => set({ tvWarm: Number(m.target.value) === 6 ? void 0 : Number(m.target.value) }) }, (W.includes(warm) ? W : W.concat([warm]).sort((x, y) => x - y)).map((n) => ez("option", { key: n, value: String(n) }, n + " seconds"))), ez("span", { className: "hint", style: { margin: 0 } }, "then it takes an input")),
+    ez("div", { style: RS_TVLINE }, lab("How it knows the TV is on"), rsSeg([["plug", "Smart plug"], ["tv", "Smart TV"], ["none", "Nothing"]], show, (k) => { if (k === "none") { setAdding(!1); set({ tvSense: "none" }); } else setAdding(k); })),
+    show !== "none" && ez("div", { style: { ...RS_TVLINE, borderTop: "none", paddingTop: 0 } }, lab(""),
+      pick(show === kind ? e : "", show === "tv" ? ids((id) => dom(id) === "media_player" && !((chk && chk.players) || []).includes(id))
+        : ids((id) => (dom(id) === "sensor" && /^(k|m)?W$/.test((states[id].attributes || {}).unit_of_measurement || "")) || dom(id) === "binary_sensor"), (v) => { setAdding(!1); set({ tvSense: v }); }, show === "tv" ? "Pick the TV" : "Pick the plug\u2019s power (W)", 240),
+      show === kind && live),
+    show === kind && dom(e) === "sensor" && ez("div", { style: RS_TVLINE }, lab("Counts as on"), ez("select", { className: "inp", style: { width: 140 }, value: String(watts), onChange: (m) => set({ tvWatts: Number(m.target.value) === 15 ? void 0 : Number(m.target.value) }) }, Array.from(new Set([5, 10, 15, 20, 25, 30, 40, 50, 60, 80, watts])).sort((x, y) => x - y).map((n) => ez("option", { key: n, value: String(n) }, "above " + n + " W")))),
+    show === kind && kind === "tv" && ez("div", { style: RS_TVLINE }, lab("When it\u2019s offline"), rsSeg([[!1, "It\u2019s off"], [!0, "Can\u2019t say"]], room.tvOffline === !1, (v) => set({ tvOffline: v ? !1 : void 0 }))),
+    show === kind && sense.stuck && ez("div", { style: RS_TVWARN }, "This kept saying the TV is on after it was switched off, so it isn\u2019t used. " + (kind === "plug" ? "Raise \u201cCounts as on\u201d above what the TV uses when it\u2019s off, or pick another one." : "Use a smart plug, or Nothing.")),
+    show === kind && !sense.stuck && e && sense.new && ez("div", { style: RS_TVWARN }, "Not proven yet: it has to be seen going on and off with the TV. After Save and push, switch the TV off and on once and check that this follows."),
+    show === kind && dom(e) === "switch" && ez("div", { style: RS_TVWARN }, "A plug\u2019s switch only says the plug has power, not that the TV is on. Pick its power sensor (W)."),
+    ez("div", { className: "hint", style: { margin: "8px 0 0" } }, e ? (ready ? (kind === "tv" ? "The TV\u2019s media player is only watched, and picks inputs. It\u2019s never used to switch the TV on or off." : "The power button is only sent when the TV needs it, and sent again if the TV didn\u2019t react.") : "The room goes off by itself when someone switches the TV off with its own remote.")
+      : ready ? (room.tvDiscrete ? "On is sent with every source, so the TV is always on." : "Nothing can be checked: it goes by what was last sent. If the TV misses a press, the panel has \u201cNo picture?\u201d and \u201cIs the TV off? Still on\u201d to put it right. A smart plug that reads watts prevents it.") : ""));
+}
+// under a power button in a source's steps: whose it is, and when it's sent
+function rsPowerOf({ st, role, room, chk, fn, set, sendOn, checkSel }) {
+  const wrap = { flexBasis: "100%", paddingLeft: 30, textAlign: "left", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", fontSize: 13 };
+  if (role === "tv" && ((chk && chk.fixed) || room.tvPower)) return ez("div", { style: wrap }, ez("span", { style: { opacity: 0.75 } }, "Not needed any more: the TV is switched on by its own setting above, for every source."));
+  const sense = chk && chk.sense && chk.sense.e;
+  return ez("div", { style: wrap }, ez("span", { style: { opacity: 0.7 } }, "Power button of"), rsSeg([["tv", "The TV"], ["box", "Another device"]], role, (v) => set({ tv: v === "tv" })),
+    ez("div", { style: { flexBasis: "100%", opacity: role || st.when ? 0.75 : 1, color: role || st.when ? void 0 : "#f0b35a" } }, st.when ? "Sent as ticked here:" : !role ? "Choose whose button this is, so it\u2019s sent at the right time." : st.chk ? "Sent only if " + fn(st.chk) + " says it\u2019s off." : role === "box" ? "Sent once. Not again until it has been switched off." : sense ? "Sent only when " + fn(sense) + " says the TV is off." : "Sent once, when the room comes on. Not again until TV off."),
+    st.when && sendOn(), st.when && ez("button", { type: "button", className: "btn ghost", style: { padding: "4px 10px" }, onClick: () => set({ when: void 0 }) }, "Decide by itself"),
+    (role === "box" || st.chk) && ez("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 } }, ez("span", { style: { opacity: 0.7 } }, "Check first (optional)"), checkSel()));
+}
+// what a tap on this source (or TV off) really does
+function RsFlow({ flow, name }) {
+  const [m, setM] = M.useState("tv");
+  if (!flow) return null;
+  let n = 0;
+  return ez("div", { style: { marginTop: 14, textAlign: "left" } }, ez("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "0 0 6px" } }, "What a tap does"),
+    rsSeg([["tv", "From off"], ["sw", "TV already on"], ["end", "TV off / Room Off"]], m, setM),
+    ez("div", { style: { marginTop: 8 } }, (flow[m] || []).map((r, i) => ez("div", { key: i, style: { display: "flex", gap: 10, alignItems: "baseline", padding: "4px 2px", fontSize: 13.5, opacity: r[0] ? 1 : 0.5 } }, ez("span", { style: { width: 18, textAlign: "right", opacity: 0.6 } }, r[0] ? ++n : "\u2013"), ez("span", { style: r[0] ? void 0 : { textDecoration: "line-through" } }, r[1]), r[2] && ez("span", { style: { opacity: 0.6, fontSize: 12.5 } }, r[2]))),
+      !(flow[m] || []).length && ez("div", { className: "hint" }, "Nothing yet.")),
+    m !== "end" && flow.warnOn && ez("div", { style: RS_TVWARN }, "Nothing here switches the TV on. Set \u201cSwitched on by\u201d for the TV in this room, above, or untick \u201cUses the TV\u201d."),
+    m === "end" && flow.warnOff && ez("div", { style: RS_TVWARN }, "Nothing here switches the TV itself off. Set its \u201cSwitched off by\u201d."));
+}
+function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: move, first, last, fname: fn, roomPower, room, chk }) {
+  const mine = (chk && chk.sources && chk.sources[s.id]) || {};
   const [open, setOpen] = M.useState(!s.name);
   const [busy, setBusy] = M.useState(!1), [err, setErr] = M.useState(""), [cut, setCut] = M.useState(!0);
   const [typed, setTyped] = M.useState({}), [, poke] = M.useState(0);
@@ -9935,12 +10024,14 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
     if (st.off === !1) d.keep = !0;
   });
   [s.player, s.volume].forEach((e) => e && !pdevs.some((x) => x.e === e) && pdevs.push({ e, keep: !1 }));
-  // Room Off: does this device go off? (changing source never switches anything off)
+  // Room Off: does this device go off?
   const pOn = (d) => {
     const sp = s.power && s.power[d.e], rp = roomPower && roomPower[d.e];
     return sp && typeof sp.tv === "boolean" ? sp.tv : rp && typeof rp.tv === "boolean" ? rp.tv : !d.keep;
   };
-  const setPower = (d, v) => set({ ...s, power: { ...(s.power || {}), [d.e]: { tv: v } } });
+  const setPower = (d, v) => set({ ...s, power: { ...(s.power || {}), [d.e]: { ...((s.power || {})[d.e] || {}), ...v } } });
+  // changing source: off only when ticked ("change"; an old "sw" from 6.0.x isn't used)
+  const cOn = (d) => !!(s.power && s.power[d.e] && s.power[d.e].change === !0);
   const setExits = (v) => set({ ...s, exit: v.length ? v : void 0 });
   const setChgs = (v) => set({ ...s, chg: v.length ? v : void 0 });
   // i: a start-up step's number, "x" + n for the n-th Room Off step, "c" + n for the n-th change-source step
@@ -10026,7 +10117,7 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
             }
           } }),
           ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "v", "On command (none: turn the remote on)"),
-          !exit && ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "offV", "Off command (none: turn the remote off)"),
+          !exit && ty[0] === "on" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "offV", (mine.roles || {})[String(i)] === "tv" ? "Off command (none: the same button)" : "Off command (none: it stays on)"),
           ty[0] === "off" && /^remote\./.test(st.e || "") && valSel(st, i, "cmd", "v", "Off command (none: turn the remote off)"),
           ["on", "off"].includes(ty[0]) && /^remote\./.test(st.e || "") && noteOf(st, "cmd"),
           !exit && ty[0] === "on" && /^(input_)?button\./.test(st.e || "") && entSel(st.offE, ["button", "input_button"], (v) => setStep(i, { offE: v }), "Off button (pick the button that switches it off)"),
@@ -10039,16 +10130,13 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
           ] }),
           // a starting step that sends a power toggle (a button, an IR power command):
           // when it's sent, and an optional "check first" that says if the TV is on already
-          !exit && (rsStartPow(st) || ty[0] === "cmd") && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 }, children: [
-            /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Send on" }),
-            ...[["tv", "From off"], ["sw", "Change source"]].map((o) => /* @__PURE__ */ a.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 }, children: [/* @__PURE__ */ a.jsx(G2, { on: rsStartOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsStartOn(st, "tv"), sw: rsStartOn(st, "sw"), [o[0]]: v } }) }), o[1]] }, o[0])),
-            rsStartPow(st) && /* @__PURE__ */ a.jsxs("div", { style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }, children: [
-              /* @__PURE__ */ a.jsx("span", { style: { opacity: 0.7 }, children: "Check first (optional): skip if this says the TV is on" }),
-              entSel(st.chk, ["media_player", "binary_sensor", "sensor", "switch", "input_boolean", "remote"], (v) => setStep(i, { chk: v }), "No check")
-            ] }),
-            rsStartPow(st) && st.chk && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%" }, children: "Checks first: sent only if the TV is off, whichever way you came in. A power sensor counts as on above 15 W." }),
-            rsStartPow(st) && !st.chk && rsStartOn(st, "sw") && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { flexBasis: "100%", color: "#f0b35a" }, children: "A power toggle sent on a source change switches the TV off. Leave Change source off, or pick a Check first." })
-          ] })
+          !exit && (() => {
+            const role = (mine.roles || {})[String(i)], sendOn = () => [["tv", "From off"], ["sw", "Change source"]].map((o) => ez("span", { key: o[0], style: { display: "inline-flex", alignItems: "center", gap: 8 } }, a.jsx(G2, { on: rsStartOn(st, o[0]), onChange: (v) => setStep(i, { when: { tv: rsStartOn(st, "tv"), sw: rsStartOn(st, "sw"), [o[0]]: v } }) }), o[1]));
+            const checkSel = () => entSel(st.chk, ["media_player", "binary_sensor", "sensor", "switch", "input_boolean", "remote"], (v) => setStep(i, { chk: v }), "Its own plug or sensor");
+            if (role || (ty[0] === "on" && rsStartPow(st))) return ez("div", { key: "pw", style: { flexBasis: "100%" } }, rsPowerOf({ st, role, room: room || {}, chk, fn, set: (m) => setStep(i, m), sendOn, checkSel }));
+            if (rsStartPow(st) || ty[0] === "cmd") return ez("div", { key: "pw", style: { flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", paddingLeft: 30, fontSize: 13 } }, ez("span", { style: { opacity: 0.7 } }, "Send on"), sendOn(), rsStartPow(st) && checkSel());
+            return null;
+          })()
         ] }, j);
       });
   const toggle = () => { if (!open) Object.keys(RS_OPTS).forEach((k) => { if (!RS_OPTS[k].loading) delete RS_OPTS[k]; }); setOpen(!open); };
@@ -10081,16 +10169,17 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
       stepRows(steps, setSteps, !1),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setSteps(steps.concat([{ t: steps.length ? "input" : "on" }])), children: "+ Add step" }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "When changing from " + (s.name || "this source") + " to another source" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: chgs.length ? "Only these run, then the new source\u2019s steps. Nothing else is switched off." : "Nothing happens: nothing is switched off, only the new source\u2019s steps run. Add a step only if something must change." }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "The TV stays on and only changes input. Devices stay on too, unless you tick Change source for them under Power below, or add a step here." }),
       stepRows(chgs, setChgs, "c"),
       /* @__PURE__ */ a.jsx("button", { className: "btn ghost", style: { marginTop: 6 }, onClick: () => setChgs(chgs.concat([{ t: "off" }])), children: "+ Add a change-source step" }),
-      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Room Off" }),
-      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Only Room Off (or TV off on the remote screen) switches things off. Ticked devices go off; unticked ones are left as they are." }),
+      /* @__PURE__ */ a.jsx("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.7, letterSpacing: ".04em", textTransform: "uppercase", margin: "14px 0 4px" }, children: "Power" }),
+      /* @__PURE__ */ a.jsx("div", { className: "hint", style: { marginBottom: 6 }, children: "Room Off (and TV off on the remote screen) switches the ticked devices off. Change source: also off when you pick a source that doesn\u2019t use it. Unticked ones are left as they are." }),
       pdevs.length ? /* @__PURE__ */ a.jsxs("div", { children: [
-        /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Goes off" })] }),
-        pdevs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px", gap: 6, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
+        /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 90px 110px", gap: 6, fontSize: 12, opacity: 0.7, padding: "4px 0" }, children: [/* @__PURE__ */ a.jsx("span", { children: "Device" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Room Off" }), /* @__PURE__ */ a.jsx("span", { style: { textAlign: "center" }, children: "Change source" })] }),
+        pdevs.map((d) => /* @__PURE__ */ a.jsxs("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 90px 110px", gap: 6, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--divider, rgba(127,127,127,.2))", fontSize: 13.5 }, children: [
           /* @__PURE__ */ a.jsx("span", { style: { minWidth: 0 }, children: fn(d.e) }),
-          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d), onChange: (v) => setPower(d, v) }) })
+          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: pOn(d), onChange: (v) => setPower(d, { tv: v }) }) }),
+          /* @__PURE__ */ a.jsx("span", { style: { display: "flex", justifyContent: "center" }, children: /* @__PURE__ */ a.jsx(G2, { on: cOn(d), onChange: (v) => setPower(d, { change: v || void 0 }) }) })
         ] }, d.e))
       ] }) : /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Add a Turn on (or input / app) step, a play / pause or a volume device and it shows here." }),
       /* @__PURE__ */ a.jsx("div", { style: { fontSize: 13, fontWeight: 600, margin: "12px 0 4px" }, children: "Extra Room Off steps (optional)" }),
@@ -10123,7 +10212,9 @@ function RsWatchSource({ hass: h, src: s, onChange: set, onRemove: del, onMove: 
       /* @__PURE__ */ a.jsxs("div", { style: { ...row, marginTop: 6 }, children: [
         /* @__PURE__ */ a.jsx("span", { style: { width: 120, fontSize: 13 }, children: "Volume" }),
         entSel(s.volume, ["media_player"], (v) => set({ ...s, volume: v }), "Same as play / pause")
-      ] })
+      ] }),
+      ez("div", { key: "tvu", style: { ...row, marginTop: 10 } }, ez("span", { style: { width: 120, fontSize: 13 } }, "Uses the TV"), a.jsx(G2, { on: !s.noTv, onChange: (v) => set({ ...s, noTv: v ? void 0 : !0 }) }), ez("span", { className: "hint", style: { margin: 0 } }, "Off for music through the amp: the TV isn\u2019t switched on.")),
+      ez(RsFlow, { key: "flow", flow: mine.flow, name: s.name })
     ] })
   ] });
 }
@@ -10135,11 +10226,24 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: 
   const [ri, setRi] = M.useState(0);
   const inRoom = typeof fixed === "number";
   const i = Math.min(inRoom ? fixed : ri, Math.max(0, rooms.length - 1));
+  // Home Assistant's reading of this room, as it is in the editor now: after a change, and
+  // every few seconds (is the TV on?)
+  const [chk, setChk] = M.useState(null);
+  const now = rooms[i] || {}, has = Array.isArray(now.rsWatch) && now.rsWatch.length > 0;
+  const asks = has ? JSON.stringify(Object.keys(now).filter((k) => /^(name|watch|rsWatch.*|tv.*)$/.test(k)).reduce((m, k) => ({ ...m, [k]: now[k] }), {})) : "";
+  M.useEffect(() => {
+    if (!asks) return void setChk(null);
+    let on = !0, t = 0;
+    const ask = () => h.callWS({ type: "ar_nspanel_pro/watch_check", room: JSON.parse(asks) }).then((r) => { on && setChk(r); }, () => {}).then(() => { if (on) t = setTimeout(ask, 4e3); });
+    t = setTimeout(ask, 250);
+    return () => { on = !1; clearTimeout(t); };
+  }, [asks]);
   if (!rooms.length) return /* @__PURE__ */ a.jsx("div", { className: "hint", children: "Add a room first (above)." });
   const room = rooms[i] || {};
   const list = Array.isArray(room.rsWatch) ? room.rsWatch : [];
-  const saveList = (v) => {
-    const next = { ...cfg, rooms: rooms.map((x, k) => (k === i ? { ...x, rsWatch: v.length ? v : void 0 } : x)) };
+  const saveList = (v) => saveRoom({ rsWatch: v.length ? v : void 0 });
+  const saveRoom = (m) => {
+    const next = { ...cfg, rooms: rooms.map((x, k) => (k === i ? { ...x, ...m } : x)) };
     ["title", "lights", "climate", "music", "shades", "scenes"].forEach((k) => delete next[k]);
     r({ elegant: next });
   };
@@ -10148,7 +10252,8 @@ function RsWatchEditor({ hass: h, device: t, onChange: r, fname: fn, roomIndex: 
   return /* @__PURE__ */ a.jsxs("div", { children: [
     !list.length && /* @__PURE__ */ a.jsx("div", { className: "hint", style: { margin: "2px 0 6px" }, children: "None yet. A special source is a tile on the panel\u2019s Watch page (Netflix, DStv, Kodi…) that runs its steps when tapped, then shows its remote. Without any, Watch shows the room\u2019s TVs." }),
     !inRoom && rooms.length > 1 && /* @__PURE__ */ a.jsx(X, { label: "Room", children: /* @__PURE__ */ a.jsx("select", { className: "inp", value: i, onChange: (m) => setRi(Number(m.target.value)), children: rooms.map((x, k) => /* @__PURE__ */ a.jsx("option", { value: k, children: (x.name || "Room " + (k + 1)) + (Array.isArray(x.rsWatch) && x.rsWatch.length ? " (" + x.rsWatch.length + ")" : "") }, k)) }) }),
-    list.map((s, k) => /* @__PURE__ */ a.jsx(RsWatchSource, { hass: h, src: s, fname: fn, roomPower: room.rsWatchPower, first: k === 0, last: k === list.length - 1,
+    list.length > 0 && ez(RsWatchTv, { key: "tv", hass: h, room, chk, fname: fn, set: saveRoom }),
+    list.map((s, k) => /* @__PURE__ */ a.jsx(RsWatchSource, { hass: h, src: s, fname: fn, room, chk, roomPower: room.rsWatchPower, first: k === 0, last: k === list.length - 1,
       onChange: (v) => saveList(list.map((x, n) => (n === k ? { ...v, id: x.id || rsWid(v.name) } : x))),
       onRemove: () => saveList(list.filter((x, n) => n !== k)),
       onMove: (d) => {

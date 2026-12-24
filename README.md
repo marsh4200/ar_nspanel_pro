@@ -202,9 +202,21 @@ The browser console shows `[speed] <page> page N ms` for every page opened, to c
 - The app now shows a plain *Starting…* screen until Android has booted, none of those is running any more, and it has stayed quiet for 20 s (90 s the first time a new app version starts). After 10 minutes it starts anyway.
 - S57 only (Android 6 with HDL's WallApp on it). Every other panel starts exactly as before.
 
-## Watch follows the phone (7.0.1)
+## Watch works like the phone, and knows whether the TV is on (7.1.0)
 
-With **AR 4C Dash** installed, the Watch source is the same on the panel and on the phones: start CCTV on a phone and the panel's Watch page shows CCTV on; start a source (or TV off) on the panel and the phones show it too. Rooms are matched by name, and a source shows where the room has a source with the same id (which is what Copy from an AR NSPanel Pro panel gives). Only what is shown is passed on, the steps run once, where it was started. Without 4C Dash nothing changes.
+Watch on the panel now does exactly what Watch in **AR 4C Dash** (8.0.x) does. It is the same engine.
+
+- **One TV per room** (Device › Dashboard › Rooms › a room › Watch › **The TV in this room**): what switches it on and off (its IR button), and what says that it's on: a smart plug that reads watts, the smart TV itself, or nothing. Every source uses it. The power button is only sent when the TV needs it, so it never switches off a TV that was on already.
+- **Tap a source and its remote opens straight away** while the devices come up, with a bar for each step (tap it for the list). Nothing waits for the plug or the TV: the buttons go out at once, and whether the TV heard them is checked in the background. A press it missed is sent again.
+- **Changing source** leaves the TV on and only changes the input. The room's other sources are one tap away on the remote screen.
+- **TV off / Room Off** checks that the TV really went off. With nothing to check, the panel asks **Is the TV off?**, with a button for when it's still on.
+- **No picture?** on the remote screen sends the power or the input again.
+- **Switched off with its own remote**: the room ends on the panel too, and what is still on (amp, decoder) can be switched off with one tap.
+- **What's on is remembered** over a Home Assistant restart and over Save and push.
+- **Setup shows what a tap does** at the bottom of each source: from off, with the TV already on, and on Room Off. Each power button is marked as the TV's or another device's, and **Uses the TV** can be unticked for a source that is only music.
+- **Devices on a change of source** still stay on, as before. New: tick **Change source** next to a device under Power, and it goes off when the next source doesn't use it.
+- **With AR 4C Dash 8.0.3 or newer** a room that is on the phones as well is worked as one, with the TV set up in 4C Dash, whichever is tapped. Two panels in the same room (the same name) work as one too. Rooms are matched by name.
+- Update AR 4C Dash to 8.0.3 at the same time, then restart Home Assistant. The new screens come with panel UI 7.1.0: panels that load the UI from Home Assistant have it straight away, panels on the app's built-in copy need the 7.1.0 app. Until then the old Watch screens work with the new engine.
 
 ## Utilities: the right picture in every design (7.0.0)
 

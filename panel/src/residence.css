@@ -495,12 +495,14 @@
 .el-root.skin-residence .rs-wlogo{width:130px;height:110px;display:flex;align-items:center;justify-content:center}
 .el-root.skin-residence .rs-wlogo img{max-width:100%;max-height:100%;object-fit:contain;-webkit-filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
 .el-root.skin-residence .rs-wlg0 svg{width:64px;height:64px;opacity:.8}
-.el-root.skin-residence .rs-wstart{position:absolute;top:0;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center}
-.el-root.skin-residence .rs-wbig{width:230px;height:230px;margin-right:56px;flex:none;display:flex;align-items:center;justify-content:center}
-.el-root.skin-residence .rs-wbig img{max-width:220px;max-height:200px;object-fit:contain;-webkit-filter:drop-shadow(0 8px 20px rgba(0,0,0,.6));filter:drop-shadow(0 8px 20px rgba(0,0,0,.6))}
-.el-root.skin-residence .rs-wbig .rs-wlg0 svg{width:110px;height:110px}
-.el-root.skin-residence .rs-wchk{min-width:400px;max-width:520px}
-.el-root.skin-residence .rs-wchk h3{margin:0 0 14px;font-weight:300;font-size:28px}
+.el-root.skin-residence .rs-wchk{width:100%;max-width:440px;margin-bottom:10px}
+.el-root.skin-residence .rs-wmid h3{margin:0 0 12px;font-weight:300;font-size:27px;text-align:center}
+.el-root.skin-residence .rs-wmid p{margin:0 0 18px;font-size:17px;opacity:.75;text-align:center}
+.el-root.skin-residence .rs-wmid .rs-wchip{align-self:auto;padding:0 28px;margin:0 7px}
+.el-root.skin-residence .rs-wask2{display:flex;justify-content:center}
+.el-root.skin-residence .rs-wask2.list{flex-direction:column;align-self:stretch;max-width:440px;width:100%;margin:0 auto}
+.el-root.skin-residence .rs-wask2.list .rs-wchip{height:auto;min-height:66px;margin:0 0 10px;padding:9px 22px;border-radius:18px;flex-direction:column;align-items:flex-start;justify-content:center;font-size:18px}
+.el-root.skin-residence .rs-wask2 small{font-size:14px;opacity:.65;margin-top:3px}
 .el-root.skin-residence .rs-wli{display:flex;align-items:center;font-size:19px;padding:7px 0;opacity:.35;-webkit-transition:opacity .25s;transition:opacity .25s}
 .el-root.skin-residence .rs-wli.go,.el-root.skin-residence .rs-wli.done,.el-root.skin-residence .rs-wli.skip,.el-root.skin-residence .rs-wli.fail{opacity:1}
 .el-root.skin-residence .rs-wli i{width:26px;height:26px;margin-right:14px;border-radius:13px;border:2px solid rgba(255,255,255,.35);flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;box-sizing:border-box}
@@ -510,15 +512,46 @@
 .el-root.skin-residence .rs-wli small{opacity:.6;font-size:15px;margin-left:auto;padding-left:14px;white-space:nowrap}
 .el-root.skin-residence .rs-wwarn{margin:12px 0;font-size:16px;color:#ffb4a4}
 @-webkit-keyframes rsspin{to{-webkit-transform:rotate(360deg)}}
+@-webkit-keyframes rswpulse{from{opacity:.35}to{opacity:1}}
+@keyframes rswpulse{from{opacity:.35}to{opacity:1}}
 @keyframes rsspin{to{transform:rotate(360deg)}}
+.el-root.skin-residence .rs-wst{display:flex;align-items:center;justify-content:center;font-size:15px;opacity:.85;margin-top:3px}
+.el-root.skin-residence .rs-wst::before{content:"";flex:none;width:9px;height:9px;border-radius:5px;margin-right:9px;background:rgba(255,255,255,.4)}
+.el-root.skin-residence .rs-wst.on::before{background:#62d6a2}
+.el-root.skin-residence .rs-wst.bad::before{background:#e8705a}
+.el-root.skin-residence .rs-wst.go::before{background:var(--acc);-webkit-animation:rswpulse 1s ease-in-out infinite alternate;animation:rswpulse 1s ease-in-out infinite alternate}
+.el-root.skin-residence .rs-wtv{display:flex;align-items:center;justify-content:center;min-height:40px;margin:-6px 0 8px;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.el-root.skin-residence .rs-wtv .rs-wst{font-size:16px;margin:0}
+.el-root.skin-residence .rs-wtv .rs-wchip{margin:0 0 0 18px}
+.el-root.skin-residence .rs-wseg{align-self:stretch;margin-top:12px;padding:6px 0;cursor:pointer}
+.el-root.skin-residence .rs-wseg>div{display:flex}
+.el-root.skin-residence .rs-wseg i{flex:1;height:5px;border-radius:3px;margin:0 2px;background:rgba(255,255,255,.18)}
+.el-root.skin-residence .rs-wseg i.done,.el-root.skin-residence .rs-wseg i.skip{background:var(--acc)}
+.el-root.skin-residence .rs-wseg i.go{background:var(--acc);-webkit-animation:rswpulse .7s ease-in-out infinite alternate;animation:rswpulse .7s ease-in-out infinite alternate}
+.el-root.skin-residence .rs-wseg i.fail{background:#e8705a}
+.el-root.skin-residence .rs-wseg span{display:block;margin-top:9px;font-size:15px;line-height:1.25;opacity:.85}
+.el-root.skin-residence .rs-wseg.bad span{color:#ffb4a4;opacity:1}
+.el-root.skin-residence .rs-wgap{flex:1;min-height:6px}
+.el-root.skin-residence .rs-whelp{padding:10px 16px;font-size:16px;opacity:.75;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.el-root.skin-residence .rs-wsw{align-self:stretch;display:flex;justify-content:center;margin:2px -8px 0}
+.el-root.skin-residence .rs-wsi{width:62px;margin:0 1px;padding:5px 0;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.el-root.skin-residence .rs-wsi:active{background:rgba(255,255,255,.14)}
+.el-root.skin-residence .rs-wnow .rs-wsi .rs-wlogo{width:44px;height:38px}
+.el-root.skin-residence .rs-wsi .rs-wlg0 svg{width:32px;height:32px}
+.el-root.skin-residence .rs-wsi small{font-size:12px;opacity:.75;margin-top:4px;max-width:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.el-root.skin-residence .rs-wmore{font-size:18px;border-radius:19px;background:rgba(255,255,255,.1)}
 .el-root.skin-residence .rs-wrem{position:absolute;top:0;bottom:0;left:26px;right:26px;display:flex}
 .el-root.skin-residence .rs-wrem>div{margin-right:18px}
 .el-root.skin-residence .rs-wrem>div:last-child{margin-right:0}
+.el-root.skin-residence .rs-wrem.nopad{justify-content:center}
 .el-root.skin-residence .rs-wnow{width:270px;flex:none;padding:20px;display:flex;flex-direction:column;align-items:center;text-align:center}
-.el-root.skin-residence .rs-wnow .rs-wlogo{width:120px;height:120px}
+.el-root.skin-residence .rs-wnow>.rs-wlogo{width:104px;height:84px}
 .el-root.skin-residence .rs-wnow b{font-weight:400;font-size:26px;margin-top:6px}
-.el-root.skin-residence .rs-wnow>span:nth-of-type(2){font-size:15px;opacity:.7;margin:2px 0 auto}
 .el-root.skin-residence .rs-wchip{height:52px;margin-top:10px;align-self:stretch;border-radius:26px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer}
+.el-root.skin-residence .rs-wchip.main{background:rgba(244,241,234,.95);color:#15161a;border-color:transparent}
+.el-root.skin-residence .rs-wchip.off{border-color:rgba(232,112,90,.55)}
+.el-root.skin-residence .rs-wchip.off svg{color:#ff8a74}
+.el-root.skin-residence .rs-wchip.sm{height:42px;padding:0 18px;font-size:16px}
 .el-root.skin-residence .rs-wchip svg{width:20px;height:20px;margin-right:10px}
 .el-root.skin-residence .rs-wchip:active,.el-root.skin-residence .rs-wk:active,.el-root.skin-residence .rs-dk:active,.el-root.skin-residence .rs-dok:active,.el-root.skin-residence .rs-wvb.down,.el-root.skin-residence .rs-dk.down{background:rgba(var(--acc-rgb),.28)}
 .el-root.skin-residence .rs-wpad{flex:1;min-width:0;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -539,10 +572,12 @@
 /* tall / square screens: what's on and volume side by side, the remote under them */
 .el-root.skin-residence.tall .rs-wrem{flex-wrap:wrap;align-content:flex-start}
 .el-root.skin-residence.tall .rs-wnow{width:auto;flex:1 1 0;margin-bottom:18px}
+.el-root.skin-residence.tall .rs-wnow{min-height:402px}
+.el-root.skin-residence.tall .rs-wsi{width:104px}
+.el-root.skin-residence.tall .rs-wnow .rs-wsi .rs-wlogo{width:66px;height:52px}
+.el-root.skin-residence.tall .rs-wsi small{font-size:15px;max-width:100px}
 .el-root.skin-residence.tall .rs-wvol{margin-right:0;margin-bottom:18px}
 .el-root.skin-residence.tall .rs-wpad{flex:1 1 100%;margin-right:0;-webkit-box-ordinal-group:3;order:2}
-.el-root.skin-residence.tall .rs-wstart{flex-direction:column}
-.el-root.skin-residence.tall .rs-wbig{margin:0 0 30px}
 /* ===== Lights: the realistic lamps in seven layouts (classic = the old cards) ===== */
 .el-root.skin-residence .rs-lt{position:absolute;top:0;bottom:6px;left:26px;right:26px;display:flex}
 .el-root.skin-residence .rs-ltmain{-webkit-box-flex:1;flex:1;min-width:0;display:flex;position:relative}

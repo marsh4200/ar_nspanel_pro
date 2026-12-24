@@ -642,6 +642,8 @@ export function mountResidence(a) {
         pause: () => a.rsEvent("watch_key", { room: a.roomIdx(), k: "play" }),
       };
     }
+    const ask = stillOn();
+    if (ask) return { title: ask, sub: "Still on? Tap the power button", art: "", page: "watch", icon: "power", said: "Sent again", pause: tvStill };
     const onlyRoom = rc.musicBar === "room";
     const r = curRoom();
     const sp = a.sp;
@@ -754,11 +756,14 @@ export function mountResidence(a) {
     if (watchSources().length) {
       // always: after a Home Assistant restart it no longer knows what's on, so it
       // gets the last source picked here too
-      a.rsEvent("watch_off", { room: a.roomIdx(), src: (watchActive() || {}).id || wv.last[a.roomIdx()] });
+      const was = watchActive();
+      a.rsEvent("watch_off", { room: a.roomIdx(), src: (was || {}).id || wv.last[a.roomIdx()] });
+      if (was) wentOff(was);
       mu++;
     }
     wv.view = null;
     wv.src = null;
+    wv.wait = false;
     if (mu) done.push("music and TV");
     a.toast((a.whole() ? r.name || "Room" : roomLabel(a.roomIdx())) + " off" + (done.length ? ": " + done.join(", ") : ""));
     setTimeout(chrome, 50);
@@ -788,9 +793,10 @@ export function mountResidence(a) {
   np.addEventListener("click", (ev) => {
     if (ev.target.closest && ev.target.closest(".rs-npb")) {
       if (npNow) {
+        const said = npNow.said || "Paused";
         npNow.pause();
         np.classList.add("gone");
-        a.toast("Paused");
+        a.toast(said);
       }
       return;
     }
@@ -815,6 +821,7 @@ export function mountResidence(a) {
         .catch(() => {});
     }
     paintBar();
+    watchSay();
   }
   function setTxt(n, v) {
     if (n && n.textContent !== v) n.textContent = v;
@@ -829,6 +836,13 @@ export function mountResidence(a) {
       const bi = npNow.art ? 'url("' + npNow.art + '")' : "";
       if (art.__bi !== bi) art.style.backgroundImage = art.__bi = bi;
       art.classList.toggle("none", !npNow.art);
+      const npb = np.querySelector(".rs-npb");
+      const ic = npNow.icon || "pause";
+      art.style.display = npNow.icon ? "none" : "";
+      if (npb.__ic !== ic) {
+        npb.__ic = ic;
+        npb.innerHTML = ic === "pause" ? filled(PAUSE) : line(ic);
+      }
     }
   }
   // --- home: icon buttons over the photo -----------------------------------------
@@ -1729,19 +1743,61 @@ export function mountResidence(a) {
 
   // ===== Watch sources (Control4 style): "What would you like to watch?" =====
   // rooms[i].rsWatch = [{id, name, logo:{src}, steps:[…], remote:{e, kind}, player, volume}]
-  // Home Assistant runs a source's steps (residence_watch.py) and reports each one
-  // on state/rs_watch, so the checklist ticks as they really finish.
+  // Tap a source: its remote opens at once and the devices come up behind it (as Control4 and
+  // Savant do). Home Assistant does it (residence_watch.py) and reports on state/rs_watch: every
+  // step, which source each room is on (from the tap), and whether the TV is really on.
   function watchSources() {
     if (a.whole()) return [];
     const r = raw[a.roomIdx()] || {};
     return (Array.isArray(r.rsWatch) ? r.rsWatch : []).filter((s) => s && typeof s.id === "string" && s.id);
   }
   const rsw = () => a.get("rs_watch") || {};
+  // {room: source}, from the moment it's tapped (Home Assistant's integration before 7.1: once
+  // its steps are done, so the start that is running counts as well)
+  function watchCur() {
+    const w = rsw();
+    if (w.cur) return w.cur;
+    const run = w.run;
+    return run && !run.done ? Object.assign({}, w.active, { [run.room]: run.src }) : w.active || {};
+  }
   function watchActive() {
     if (a.whole()) return null;
-    const act = rsw().active || {};
-    const id = act[String(a.roomIdx())];
+    const id = watchCur()[String(a.roomIdx())];
     return id ? watchSources().filter((s) => s.id === id)[0] || null : null;
+  }
+  const tvSt = () => (rsw().tv || {})[String(a.roomIdx())] || {};
+  // is the room's TV on? true, false, or null: nothing can say
+  const tvOn = () => (typeof tvSt().on === "boolean" ? tvSt().on : null);
+  function wentOff(s) {
+    wv.offd = { room: a.roomIdx(), src: s.id, name: s.name || "It", t: Date.now() };
+  }
+  // after TV off on this panel: is the TV really off? With nothing to ask, the person can say it's
+  // still on; with a plug or smart TV it only shows when that says so. "" when there's nothing to ask
+  function stillOn() {
+    const o = wv.offd;
+    if (!o || a.whole() || o.room !== a.roomIdx() || watchActive() || !rsw().cur) return "";
+    const age = Date.now() - o.t;
+    const on = tvOn();
+    if (on === false && (!tvSt().wait || age < 8000)) return "";
+    if (on === true ? age > 600000 || tvSt().wait : age > 120000) return "";
+    return on ? "The TV is still on" : "Is the TV off?";
+  }
+  function tvStill() {
+    const o = wv.offd || {};
+    a.rsEvent("watch_fix", { room: a.roomIdx(), k: "off", src: o.src });
+    // asked again a little later, if nothing can say that it worked
+    o.t = Date.now();
+    wv.offd = tvOn() === null ? null : o;
+    setTimeout(paintBar, 50);
+  }
+  // something Home Assistant wants to say (a button with no code, a blaster that's offline)
+  function watchSay() {
+    const m = rsw().say;
+    const id = (m && m.id) || 0;
+    if (wv.said === undefined) wv.said = id;
+    if (id === wv.said) return;
+    wv.said = id;
+    if (m && m.text && m.room === a.roomIdx()) a.toast(m.text);
   }
   function logoHtml(src) {
     const lg = src && src.logo && src.logo.src;
@@ -1754,7 +1810,8 @@ export function mountResidence(a) {
     const btn = /^(input_)?button\./.test(st.e || "");
     if (st.t === "on") return [(btn ? "Pressing " : "Turning on ") + n, ""];
     if (st.t === "press") return ["Pressing " + n, ""];
-    if (st.t === "input") return ["Switching to " + (v || n), v ? n : ""];
+    if (st.t === "off") return ["Turning off " + n, ""];
+    if (st.t === "input") return ["Switching to " + (st.label || v || n), v ? n : ""];
     if (st.t === "source") return ["Source " + (v || n), v ? n : ""];
     if (st.t === "app") return ["Opening " + (v || n), v ? n : ""];
     if (st.t === "scene") return ["Running " + n, ""];
@@ -1762,21 +1819,27 @@ export function mountResidence(a) {
     if (st.t === "cmd") return ["Sending " + v, n];
     return [st.label || v || "Action", n];
   }
-  const wv = { view: null, src: null, prevRun: null, t0: 0, room: -1, last: {} };
+  const wv = { view: null, src: null, prevRun: null, t0: 0, room: -1, last: {}, wait: false };
   function watchEnter() {
     wv.view = null;
+    wv.wait = false;
+    wv.open = wv.help = false;
   }
   function renderWatch(p, list) {
     const room = a.roomIdx();
     if (wv.room !== room) {
       wv.room = room;
-      wv.view = null;
+      watchEnter();
     }
     const act = watchActive();
-    // changed on a phone (4C Dash) or another panel: follow it
-    if (wv.view === "remote") {
+    if (wv.wait && act && wv.src && act.id === wv.src.id) wv.wait = false; // Home Assistant has it
+    // changed on a phone (4C Dash), another panel or the TV's own remote: follow it
+    if (wv.view === "remote" && !wv.wait) {
       if (!act) wv.view = null;
-      else wv.src = act;
+      else if (!wv.src || wv.src.id !== act.id) {
+        wv.src = act;
+        wv.open = wv.help = false;
+      }
     }
     if (!wv.view) {
       wv.view = act ? "remote" : "pick";
@@ -1785,16 +1848,50 @@ export function mountResidence(a) {
     p.innerHTML = "";
     p.classList.add("rs-inside");
     if (wv.view === "pick") return watchPick(p, list);
-    if (wv.view === "start") return watchStart(p);
     return watchRemote(p);
+  }
+  function wst(cls, text) {
+    const n = txt("span", "rs-wst " + cls, text);
+    return n;
+  }
+  function chip(cls, icon, text, fn) {
+    const c = el("div", "rs-wchip" + (cls ? " " + cls : ""), (icon ? line(icon) : "") + "<span></span>");
+    c.querySelector("span").textContent = text;
+    c.addEventListener("click", fn);
+    return c;
+  }
+  // above the sources: what the TV is doing, when that's worth saying
+  function watchTv() {
+    const room = String(wv.room);
+    const w = rsw();
+    const n = el("div", "rs-wtv");
+    const left = (w.left || {})[room];
+    const other = (w.other || {})[room];
+    const ask = stillOn();
+    const off = (label, body) => chip("sm", "power", label, () => (a.rsEvent(body.k === "off" ? "watch_fix" : "watch_off", Object.assign({ room: wv.room }, body)), setTimeout(() => a.current() === "watch" && wp.render(), 300)));
+    if (ask) {
+      n.appendChild(wst(tvOn() ? "bad" : "", ask));
+      n.appendChild(chip("sm", "power", tvOn() ? "Switch it off" : "Still on", () => (tvStill(), a.toast("Sent again"), wp.render())));
+    } else if (left) {
+      n.appendChild(wst("", "The TV was switched off by hand"));
+      n.appendChild(off("Switch off the rest", { src: left }));
+    } else if (other) {
+      n.appendChild(wst("on", other + " is on"));
+      n.appendChild(off("TV off", {}));
+    } else if (tvOn() !== null) n.appendChild(wst(tvOn() ? "on" : "", tvOn() ? "TV is on" : "TV is off"));
+    else return null;
+    return n;
   }
   function watchPick(p, list) {
     const box = el("div", "rs-wpick" + (list.length > 8 ? " many" : ""));
     box.appendChild(txt("div", "rs-wask", "What would you like to watch?"));
+    const tv = watchTv();
+    if (tv) box.appendChild(tv);
     const g = el("div", "rs-wsrcs");
-    const last = wv.last[wv.room];
+    const act = watchActive();
+    const last = act ? act.id : (rsw().left || {})[String(wv.room)] || wv.last[wv.room];
     list.forEach((s) => {
-      const t = el("div", "rs-wsrc" + (last === s.id ? " last" : ""), '<small>Last watched</small><span class="rs-wlogo">' + logoHtml(s) + "</span><b></b>");
+      const t = el("div", "rs-wsrc" + (last === s.id ? " last" : ""), "<small>" + (act ? "On now" : "Last watched") + '</small><span class="rs-wlogo">' + logoHtml(s) + "</span><b></b>");
       t.querySelector("b").textContent = s.name || "Source";
       t.addEventListener("click", () => watchGo(s));
       g.appendChild(t);
@@ -1811,8 +1908,9 @@ export function mountResidence(a) {
     const tiles = Array.prototype.slice.call(g.querySelectorAll(".rs-wsrc"));
     const n = tiles.length;
     const ask = box.querySelector(".rs-wask");
+    const tv = box.querySelector(".rs-wtv");
     const W = box.clientWidth - 8;
-    const H = box.clientHeight - (ask ? ask.offsetHeight + 16 : 0) - 8;
+    const H = box.clientHeight - (ask ? ask.offsetHeight + 16 : 0) - (tv ? tv.offsetHeight + 10 : 0) - 8;
     if (!n || W < 50 || H < 50) return;
     const CW = 212; // 196 + 2 x 8 margin
     const CH = 196; // 180 + 2 x 8
@@ -1849,61 +1947,87 @@ export function mountResidence(a) {
     // vertically centred when it all fits, scrolls (smallest size) when it can't
     g.style.justifyContent = best.s >= 0.42 ? "center" : "flex-start";
   }
+  const roomRun = () => {
+    const w = rsw();
+    return w.runs ? w.runs[String(wv.room)] : w.run;
+  };
   function watchGo(s) {
-    const run = rsw().run;
+    const run = roomRun();
     wv.prevRun = run && run.id;
     wv.t0 = Date.now();
     wv.src = s;
-    wv.view = "start";
+    wv.view = "remote";
+    wv.wait = true;
+    wv.open = wv.help = false;
+    wv.offd = null;
     wv.last[wv.room] = s.id;
     a.rsEvent("watch_start", { room: wv.room, src: s.id });
     wp.render();
-    // nothing back from Home Assistant: say so instead of spinning forever
+    // nothing back from Home Assistant: say so instead of waiting forever
     clearTimeout(wv.timer);
     wv.timer = setTimeout(() => {
-      if (wv.view === "start" && !myRun()) wp.render();
+      if (wv.wait && a.current() === "watch") wp.render();
     }, 9000);
   }
   function myRun() {
-    const run = rsw().run;
+    const run = roomRun();
     return run && run.id !== wv.prevRun && run.room === wv.room && wv.src && run.src === wv.src.id ? run : null;
   }
-  function watchStart(p) {
-    const s = wv.src;
+  // "No picture?": k = power, input. Or, k = isoff: the TV is off already
+  function watchFix(k) {
+    const run = roomRun();
+    const s = wv.src || {};
+    wv.help = wv.open = false;
+    if (k === "isoff") {
+      a.rsEvent("watch_off", { room: wv.room, src: s.id, k: "isoff" });
+      wv.view = null;
+      return a.go("home");
+    }
+    wv.prevRun = run && run.id;
+    a.rsEvent("watch_fix", { room: wv.room, src: s.id, k: k });
+    wp.render();
+  }
+  const WHY = { tv: "TV is on", chk: "already on", box: "already on", sent: "already on", when: "not needed now" };
+  // the devices coming up: {steps, state, why, i, text, bad, done}, or null when there's nothing to show
+  function progress(s) {
     const run = myRun();
+    if (!wv.wait && !run) return null;
+    if (run && !run.done) wv.prog = run.id;
+    if (run && run.done && !run.fails) {
+      if (wv.prog !== run.id) return null; // finished before this page was opened
+      if (!wv.doneT)
+        wv.doneT = setTimeout(() => {
+          wv.doneT = wv.prog = null;
+          if (a.current() === "watch") wp.render();
+        }, 1400);
+    }
     const steps = run ? run.steps : (s.steps || []).map(stepText);
-    const state = run ? run.state : steps.map((x, i) => (i === 0 ? "go" : "wait"));
-    const box = el("div", "rs-wstart");
-    box.appendChild(el("div", "rs-wbig", logoHtml(s)));
+    if (!steps.length) return null;
+    const state = run ? run.state : steps.map((x, i) => (i ? "wait" : "go"));
+    const why = (run && run.why) || [];
+    const bad = steps.filter((x, i) => state[i] === "fail");
+    const cur = run ? run.i : 0;
+    const done = !!(run && run.done);
+    return {
+      steps: steps,
+      state: state,
+      why: why,
+      done: done,
+      bad: bad.length,
+      text: done ? (bad.length ? (bad.length === 1 ? bad[0][0] + ": no answer" : bad.length + " steps didn't answer") : "Ready") : !run ? "Starting" : why[cur] === "check" ? "Checking the TV" : steps[cur][0],
+    };
+  }
+  function stepList(g) {
     const ul = el("div", "rs-wchk");
-    ul.appendChild(txt("h3", "", "Getting " + (s.name || "it") + " ready"));
-    steps.forEach((x, i) => {
-      const st = state[i] || "wait";
+    g.steps.forEach((x, i) => {
+      const st = g.state[i] || "wait";
       const li = el("div", "rs-wli " + st, "<i></i><span></span><small></small>");
       li.querySelector("i").textContent = st === "done" || st === "skip" ? "✓" : st === "fail" ? "!" : "";
       li.querySelector("span").textContent = x[0];
-      li.querySelector("small").textContent = st === "skip" ? "already" : st === "fail" ? "didn't answer" : x[1] || "";
+      li.querySelector("small").textContent = st === "skip" ? WHY[g.why[i]] || "already" : st === "fail" ? g.why[i] || "no answer" : x[1] || "";
       ul.appendChild(li);
     });
-    if (!steps.length) ul.appendChild(txt("div", "rs-wli done", "Nothing to switch on: add steps in the editor"));
-    if (!run && Date.now() - wv.t0 > 8500) {
-      ul.appendChild(txt("div", "rs-wwarn", "Home Assistant didn't answer. Check the panel is connected, then try again."));
-      const again = txt("span", "rs-chip big", "Try again");
-      again.addEventListener("click", () => watchGo(s));
-      ul.appendChild(again);
-    }
-    box.appendChild(ul);
-    p.appendChild(box);
-    if (run && run.done && !wv.doneT) {
-      if (run.fails) a.toast(run.fails === 1 ? "One step didn't answer" : run.fails + " steps didn't answer");
-      wv.doneT = setTimeout(() => {
-        wv.doneT = null;
-        if (wv.view === "start") {
-          wv.view = "remote";
-          if (a.current() === "watch") wp.render();
-        }
-      }, 500);
-    }
+    return ul;
   }
   function holdBtn(b, fire) {
     let t1 = null;
@@ -1940,29 +2064,106 @@ export function mountResidence(a) {
     const hasRemote = !!(s.remote && s.remote.e);
     const hasPlayer = !!s.player;
     const hasVol = !!(s.volume || s.player);
-    const box = el("div", "rs-wrem" + (hasRemote ? "" : " nopad") + (hasVol ? "" : " novol"));
-    // what's on + change / off
-    const now = el("div", "el-glass rs-wnow", '<span class="rs-wlogo">' + logoHtml(s) + "</span><b></b><span></span>");
+    const g = progress(s);
+    const slow = wv.wait && Date.now() - wv.t0 > 8500;
+    const going = !slow && (wv.wait || (g && !g.done));
+    const on = tvOn();
+    // the middle card: the remote, or whatever needs a decision first
+    const ask = slow
+      ? { t: "Home Assistant didn't answer", s: "Check that the panel is connected, then try again.", b: [["Try again", () => watchGo(s), "main"]] }
+      : on === false && !going
+        ? { t: "The TV is off", s: "It didn't switch on, or someone switched it off.", b: [["Switch it on", () => watchFix("power"), "main"], ["Leave it off", () => watchFix("isoff")]] }
+        : wv.help
+          ? { t: "No picture?", b: [["The TV didn't switch on", () => watchFix("power"), "", "Sends its power button again, then the input"], ["It's on the wrong input", () => watchFix("input"), "", "Sends the input again"]].concat(on === true ? [] : [["The TV is already off", () => watchFix("isoff"), "", "Switches off the rest, and leaves the TV alone"]]), close: "help" }
+          : null;
+    const mid = ask || (wv.open && g);
+    const box = el("div", "rs-wrem" + (hasRemote || hasPlayer || mid ? "" : " nopad") + (hasVol ? "" : " novol"));
+    // what's on, how it's coming along, the room's other sources, off
+    const now = el("div", "el-glass rs-wnow", '<span class="rs-wlogo">' + logoHtml(s) + "</span><b></b>");
     now.querySelector("b").textContent = s.name || "";
-    now.querySelector("span:last-child").textContent = (curRoom().name || "") + (s.player ? " · " + a.nameOf(s.player) : "");
-    const chg = el("div", "rs-wchip", line("watch") + "<span>Change source</span>");
-    chg.addEventListener("click", () => {
-      wv.view = "pick";
-      wp.render();
-    });
-    const off = el("div", "rs-wchip", line("power") + "<span>TV off</span>");
-    off.addEventListener("click", () => {
-      a.rsEvent("watch_off", { room: room });
-      wv.view = null;
-      wv.src = null;
-      a.toast((s.name || "TV") + " off");
-      a.go("home");
-    });
-    now.appendChild(chg);
-    now.appendChild(off);
+    now.appendChild(slow ? wst("bad", "No answer") : going ? wst("go", "Getting ready") : tvSt().wait && on ? wst("go", "TV is switching on") : on === false ? wst("bad", "TV is off") : wst("on", on ? "TV is on" : "Watching"));
+    if (g && !slow) {
+      const seg = el("div", "rs-wseg" + (g.bad ? " bad" : ""), "<div>" + g.steps.map((x, i) => '<i class="' + (g.state[i] || "wait") + '"></i>').join("") + "</div><span></span>");
+      seg.querySelector("span").textContent = g.text;
+      seg.addEventListener("click", () => {
+        wv.open = !wv.open;
+        wv.help = false;
+        wp.render();
+      });
+      now.appendChild(seg);
+    }
+    now.appendChild(el("div", "rs-wgap"));
+    if (!g && !ask && !slow && (s.steps || []).length && rsw().cur) {
+      const help = () => {
+        wv.help = true;
+        wp.render();
+      };
+      const hp = txt("div", "rs-whelp", "No picture?");
+      hp.addEventListener("click", help);
+      // what says the TV is on hasn't been seen going on and off yet: the person is asked instead
+      now.appendChild(tvSt().new ? chip("sm", "", "No picture?", help) : hp);
+    }
+    const others = watchSources().filter((x) => x.id !== s.id);
+    if (others.length) {
+      const row = el("div", "rs-wsw");
+      const max = others.length > 4 ? 3 : 4;
+      others.slice(0, max).forEach((x) => {
+        const t = el("div", "rs-wsi", '<span class="rs-wlogo">' + logoHtml(x) + "</span><small></small>");
+        t.querySelector("small").textContent = x.name || "";
+        t.addEventListener("click", () => watchGo(x));
+        row.appendChild(t);
+      });
+      if (others.length > max) {
+        const t = el("div", "rs-wsi", '<span class="rs-wlogo rs-wmore">+' + (others.length - max) + "</span><small>More</small>");
+        t.addEventListener("click", () => {
+          wv.view = "pick";
+          wp.render();
+        });
+        row.appendChild(t);
+      }
+      now.appendChild(row);
+    }
+    now.appendChild(
+      chip("off", "power", "TV off", () => {
+        a.rsEvent("watch_off", { room: room, src: s.id });
+        wentOff(s);
+        wv.view = null;
+        wv.src = null;
+        wv.wait = false;
+        a.toast((s.name || "TV") + " off");
+        a.go("home");
+      }),
+    );
     box.appendChild(now);
+    if (mid) {
+      const m = el("div", "el-glass rs-wpad rs-wmid");
+      if (ask) {
+        m.appendChild(txt("h3", "", ask.t));
+        if (ask.s) m.appendChild(txt("p", "", ask.s));
+        const bs = el("div", "rs-wask2" + (ask.b[0][3] ? " list" : ""));
+        ask.b.forEach((x) => {
+          const c = chip(x[2] || "", "", x[0], x[1]);
+          if (x[3]) c.appendChild(txt("small", "", x[3]));
+          bs.appendChild(c);
+        });
+        m.appendChild(bs);
+      } else {
+        m.appendChild(txt("h3", "", g.done ? "What was done" : "Getting " + (s.name || "it") + " ready"));
+        m.appendChild(stepList(g));
+        if (g.bad) m.appendChild(chip("main", "", "Try again", () => watchGo(s)));
+      }
+      if (!ask || ask.close) {
+        const x = txt("div", "rs-whelp", "Back to the remote");
+        x.addEventListener("click", () => {
+          wv.help = wv.open = false;
+          wp.render();
+        });
+        m.appendChild(x);
+      }
+      box.appendChild(m);
+    }
     // the remote
-    if (hasRemote || hasPlayer) {
+    if (!mid && (hasRemote || hasPlayer)) {
       const pad = el("div", "el-glass rs-wpad");
       if (hasRemote) {
         const dp = el("div", "rs-dpad");

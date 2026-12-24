@@ -41,7 +41,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from . import panel_config, release_access, step_options
+from . import panel_config, release_access, residence_watch, step_options
 from .timesync import get_timesync
 from .adb import AdbError, get_adb
 from .const import (
@@ -68,6 +68,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Register every WS command (idempotent — safe to call once at setup)."""
     websocket_api.async_register_command(hass, ws_list)
     websocket_api.async_register_command(hass, ws_step_options)
+    websocket_api.async_register_command(hass, ws_watch_check)
     websocket_api.async_register_command(hass, ws_get_config)
     websocket_api.async_register_command(hass, ws_validate)
     websocket_api.async_register_command(hass, ws_save_config)
@@ -1236,3 +1237,14 @@ async def ws_step_options(hass: HomeAssistant, connection: websocket_api.ActiveC
         connection.send_result(msg["id"], await step_options.options(hass, msg["entity_id"], msg["kind"]))
     except Exception as err:  # noqa: BLE001
         connection.send_error(msg["id"], "step_options", str(err) or "Couldn't read that device")
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "ar_nspanel_pro/watch_check", vol.Required("room"): dict})
+@callback
+def ws_watch_check(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Residence Watch editor: how this room's TV is switched on and followed, and what each source does."""
+    try:
+        connection.send_result(msg["id"], residence_watch.check(hass, msg["room"]))
+    except Exception as err:  # noqa: BLE001 - a half-filled editor
+        connection.send_error(msg["id"], "watch_check", str(err) or "Couldn't check that room")
